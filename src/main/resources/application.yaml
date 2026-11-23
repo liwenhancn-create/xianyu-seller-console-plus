@@ -7,7 +7,7 @@ server:
 info:
   app:
     name: ${spring.application.name}
-    version: ${app.version:3.5.27}
+    version: ${app.version:3.5.29}
     description: "XianYu Seller Console"
 
 management:
@@ -72,6 +72,7 @@ app:
   self-update:
     # 在线自更新：从发布通道下载新 JAR → SHA-256 校验 → 原子替换 → 按策略重启。
     # 仅在以独立 JAR 方式运行时可用（IDE 开发模式自动不可用）。
+    # 社区/自改分支默认关闭，避免绕开外部守护脚本的版本假设；需要时显式设 true。
     enabled: ${XIANYU_ASSISTANT_SELF_UPDATE_ENABLED:false}
     # 重启策略：exit=退出进程交由 systemd/Docker/install.sh 循环等进程管理器拉起（默认，要求配置自动重启）；
     # self=进程自拉起（退出前以相同命令行生成新进程接管服务，适合裸 nohup java -jar 部署；
