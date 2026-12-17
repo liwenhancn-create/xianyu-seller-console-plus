@@ -8,7 +8,7 @@ updates:
       day: monday
       time: '03:45'
       timezone: Asia/Shanghai
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0  # Plus 分支：暂停自动依赖升级 PR，避免跨大版本改动干扰已验证技术栈
     groups:
       github-actions-minor-patch:
         update-types:
@@ -22,7 +22,7 @@ updates:
       day: monday
       time: '04:00'
       timezone: Asia/Shanghai
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0  # Plus 分支：暂停自动依赖升级 PR，避免跨大版本改动干扰已验证技术栈
     groups:
       maven-minor-patch:
         update-types:
@@ -36,7 +36,7 @@ updates:
       day: monday
       time: '04:15'
       timezone: Asia/Shanghai
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0  # Plus 分支：暂停自动依赖升级 PR，避免跨大版本改动干扰已验证技术栈
     groups:
       npm-minor-patch:
         update-types:
@@ -50,7 +50,7 @@ updates:
       day: monday
       time: '04:30'
       timezone: Asia/Shanghai
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0  # Plus 分支：暂停自动依赖升级 PR，避免跨大版本改动干扰已验证技术栈
     groups:
       docker-minor-patch:
         update-types:
