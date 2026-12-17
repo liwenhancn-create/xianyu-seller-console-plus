@@ -52,6 +52,15 @@ export function testEmail() {
   })
 }
 
+/** 立即发送今日经营日报（Plus 增强） */
+export function testDailyReport() {
+  return request<string>({
+    url: '/setting/testDailyReport',
+    method: 'post',
+    data: {}
+  })
+}
+
 /** 向指定通知渠道发送测试推送 */
 export function testNotifyChannel(channel: string) {
   return request<string>({

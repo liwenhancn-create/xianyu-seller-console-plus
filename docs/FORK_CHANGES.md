@@ -148,3 +148,13 @@ Token 接口失败时，上游日志只有：
 - **根因**：上游安全头 `dd61bbd` 把 CSP 收紧为 `img-src 'self' data: blob: https:`，而闲鱼返回的商品封面 `cover_pic`、详情图 `info_pic`、账号头像 `avatar_url` 均为 `http://img.alicdn.com/...`，被浏览器直接拦截（页面显示裂图/白图）。
 - **修复**：`SecurityHeadersFilter` 的 `img-src` 补回 `http:` 兜底；前端新增 `normalizeImageUrl()`，在 `getGoodsList` / `getGoodsDetail` / `getAccountList` 把阿里 CDN（alicdn/taobaocdn/tbcdn）的 http 图片自动升级为 https（实测返回同一图片 200）。
 - 测试：`SecurityHeadersFilterTest` 更新断言；前端 50 项测试通过、`npm run build` 通过。
+
+
+## 11. 2026-12-17 Plus 增强：每日经营日报与品牌标识
+
+- **每日经营日报**（新增）：`DailyReportService` 按自然日汇总订单总数 / 自动发货成功 / 待发货 / 发货失败 / 成交额、自动回复成功与失败、账号健康度与异常账号清单、当日站内通知数，渲染为 HTML 邮件；默认每天 22:00 发送到已配置邮箱（`app.daily-report.cron`，可用环境变量 `XIANYU_ASSISTANT_DAILY_REPORT_CRON` 覆盖）。
+  - 开关：系统设置新增 `daily_report_enabled`（缺省视为开启）；设置页「邮箱通知 → 通知开关」新增「每日经营日报」开关与「立即发送今日日报」按钮（`POST /api/setting/testDailyReport`，需 `settings:write` 权限）。
+  - 新增 Mapper 方法：`XianyuGoodsOrderMapper.selectByCreateTimeRange`、`XianyuGoodsAutoReplyRecordMapper.selectByCreateTimeRange`。
+  - 备份键 `daily_report_enabled` 已加入系统设置备份。
+  - 测试：`DailyReportServiceImplTest`（3 项）、`EmailNotifyDailyReportTest`（1 项）。
+- **品牌标识**：侧栏、登录页、关于页与浏览器标题统一显示 “XianYu Seller Console Plus”；关于页新增「本分支增强了什么」清单，并标注上游 yuchen0x1/Xianyu-Assistant、原作者 IAMLZY2018、Apache-2.0。

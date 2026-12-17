@@ -33,6 +33,7 @@ public class EmailNotifyServiceImpl implements EmailNotifyService {
     private static final String KEY_WS_DISCONNECT_NOTIFY_ENABLED = "email_notify_ws_disconnect_enabled";
     private static final String KEY_COOKIE_EXPIRE_NOTIFY_ENABLED = "email_notify_cookie_expire_enabled";
     private static final String KEY_CAPTCHA_NOTIFY_ENABLED = "email_notify_captcha_enabled";
+    private static final String KEY_DAILY_REPORT_ENABLED = "daily_report_enabled";
 
     /** 同一账号同一类告警的邮件冷却时长，避免账号长期失效时反复发信（如每天 36 封）。 */
     static final long ACCOUNT_ALERT_COOLDOWN_MS = 6 * 60 * 60 * 1000L;
@@ -581,6 +582,42 @@ public class EmailNotifyServiceImpl implements EmailNotifyService {
     public boolean isCaptchaNotifyEnabled() {
         String value = getSettingValue(KEY_CAPTCHA_NOTIFY_ENABLED);
         return "1".equals(value) || "true".equalsIgnoreCase(value);
+    }
+
+    @Override
+    public boolean isDailyReportEnabled() {
+        String value = getSettingValue(KEY_DAILY_REPORT_ENABLED);
+        // 未显式配置时默认开启，便于部署后第二天就能收到日报；在设置页关闭后会写入 "0"。
+        if (value == null || value.trim().isEmpty()) {
+            return true;
+        }
+        return "1".equals(value.trim()) || "true".equalsIgnoreCase(value.trim());
+    }
+
+    @Override
+    public String sendDailyReportEmail(String subject, String htmlContent) {
+        if (!isEmailConfigured()) {
+            return "邮箱配置不完整，请先配置SMTP服务器、端口、用户名、密码和发件人邮箱";
+        }
+        try {
+            JavaMailSenderImpl mailSender = buildMailSender();
+            String from = getSettingValue(KEY_SMTP_USERNAME);
+            String to = getSettingValue(KEY_SMTP_FROM);
+
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(from);
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(htmlContent, true);
+
+            mailSender.send(message);
+            log.info("每日经营日报邮件发送成功: to={}, subject={}", to, subject);
+            return null;
+        } catch (Exception e) {
+            log.error("每日经营日报邮件发送失败: subject={}", subject, e);
+            return "发送失败: " + e.getMessage();
+        }
     }
 
     private String buildCaptchaRequiredEmailContent(Long accountId, String accountNote, String reason, String time) {

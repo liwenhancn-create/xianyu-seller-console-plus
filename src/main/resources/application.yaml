@@ -57,6 +57,10 @@ app:
       # 默认不排队，满载时立即返回失败，避免二维码在队列中等待至过期。
       queue-capacity: ${XIANYU_ASSISTANT_QR_LOGIN_QUEUE_CAPACITY:0}
       shutdown-await-seconds: ${XIANYU_ASSISTANT_QR_LOGIN_SHUTDOWN_AWAIT_SECONDS:5}
+  daily-report:
+    # 每日经营日报（Plus 增强）：汇总当日订单/自动发货/自动回复/账号状态并发送到配置邮箱。
+    # 默认每天 22:00 触发；开关见系统设置 daily_report_enabled（未配置时默认开启）。
+    cron: "${XIANYU_ASSISTANT_DAILY_REPORT_CRON:0 0 22 * * *}"
   update-check:
     # 在线更新检查：默认使用 GitHub Release API。
     # 社区/自改分支默认关闭，避免把上游版本误当成可直升包；需要时显式设 true。

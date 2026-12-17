@@ -24,7 +24,7 @@ public class SystemSettingBackupHandler implements DataBackupHandler {
             "email_smtp_host", "email_smtp_port", "email_smtp_username", "email_smtp_password",
             "email_smtp_from", "email_smtp_ssl",
             "email_notify_ws_disconnect_enabled", "email_notify_cookie_expire_enabled",
-            "email_notify_captcha_enabled",
+            "email_notify_captcha_enabled", "daily_report_enabled",
             "api_delivery_fallback_enabled", "api_delivery_fallback_account_ids"
     );
 
