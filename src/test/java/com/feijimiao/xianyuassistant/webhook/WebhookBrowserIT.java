@@ -23,6 +23,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Opt-in: build the JAR and frontend, then run -Dtest=WebhookBrowserIT test. Uses only a fresh target directory. */
 class WebhookBrowserIT {
+    /**
+     * 页面已启用严格 CSP（script-src 'self'），Playwright 的 waitForFunction 字符串谓词依赖 eval 会被浏览器拒绝，
+     * 因此改为在 Java 侧轮询 locator，不向页面注入 eval。
+     */
+    private static void waitUntil(java.util.function.BooleanSupplier condition, long timeoutMillis) throws Exception {
+        long deadline = System.currentTimeMillis() + timeoutMillis;
+        while (System.currentTimeMillis() < deadline) {
+            if (condition.getAsBoolean()) return;
+            Thread.sleep(100);
+        }
+        assertTrue(condition.getAsBoolean(), "condition not met within " + timeoutMillis + "ms");
+    }
+
     @Test
     void isolatedConsoleSupportsRegistrationPersistenceAndDeliveryHistory() throws Exception {
         Path root = Path.of("").toAbsolutePath();
@@ -101,11 +114,22 @@ class WebhookBrowserIT {
                 assertThat(page.locator(".delivery-record")).hasCount(1);
                 assertThat(page.locator(".delivery-history")).containsText("自动重试已停止");
                 page.getByLabel("投递状态", new Page.GetByLabelOptions().setExact(true)).selectOption("");
-                page.waitForFunction("document.querySelectorAll('.toast-container > div').length === 0");
+                // 订单页头部账号选择/刷新/筛选由模板组件渲染，验证真实浏览器中注入到顶栏后可见
+                page.navigate(origin + "/orders");
+                page.waitForLoadState(LoadState.NETWORKIDLE);
+                assertThat(page.locator(".header-selectors .header-select")).isVisible();
+                assertThat(page.locator(".header-selectors .header-refresh-btn")).isVisible();
+                assertThat(page.locator(".header-selectors .header-filter-btn")).isVisible();
+                page.goBack();
+                page.waitForLoadState(LoadState.NETWORKIDLE);
+                waitUntil(() -> page.locator(".toast-container > div").count() == 0, 5000);
                 page.screenshot(new Page.ScreenshotOptions().setPath(root.resolve("docs/images/webhook-history-desktop-2026-11-13.png")).setFullPage(true));
                 page.setViewportSize(390, 844);
-                page.waitForFunction("document.querySelector('.sidebar').getBoundingClientRect().right <= 0");
-                assertTrue((Boolean) page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Mobile page must not overflow horizontally");
+                waitUntil(() -> {
+                    com.microsoft.playwright.options.BoundingBox box = page.locator(".sidebar").boundingBox();
+                    return box != null && box.x + box.width <= 0;
+                }, 5000);
+                assertTrue((Boolean) page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth"), "Mobile page must not overflow horizontally");
                 page.screenshot(new Page.ScreenshotOptions().setPath(root.resolve("docs/images/webhook-history-mobile-2026-11-13.png")).setFullPage(true));
                 page.reload();
                 page.waitForLoadState(LoadState.NETWORKIDLE);

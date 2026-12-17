@@ -6,6 +6,16 @@
 
 日期沿用项目历史记录（北京时间），不把标签重建或迁仓日期当作原始发布日期。未记载的日期保持未知；旧版本功能和发布源描述仅反映当时状态。官方发布源在 2026-11-03 随 v3.5.16 迁至 GitHub，此前 Gitee 说明属于历史记录。旧测试记录不表示本轮重新执行或验证真实交易。v3.5 系列的原始实现记录保存在[技术档案](docs/releases/technical-history-v3.5.md)。
 
+# Version 3.5.30
+
+投递历史分页、SQLite 日常保养与异步日志关联（Plus 分支）。
+
+- **Webhook 投递历史游标分页**：新增 `GET /api/webhooks/{id}/deliveries/page`（`beforeId`/`status`/`limit`），返回 `items`、`hasMore`、`nextBeforeId`；状态筛选改由服务端执行，前端可继续「加载更早的记录」，不再只看到最近 100 条。
+- **SQLite 日常保养**：每天 04:40 自动执行 `wal_checkpoint(TRUNCATE)`、`PRAGMA optimize`，空闲页字节数与比例同时超过阈值时 `VACUUM`；数据目录剩余磁盘不足 1GB 时通过告警服务发送通知。阈值与时间可用 `app.sqlite.maintenance.*` 配置。
+- **异步任务日志关联 reqId**：异步线程池加入 MDC 装饰器，`@Async` 事件监听、发货、邮件通知等日志沿用发起请求的 `requestId`，并在任务结束后恢复线程原有上下文，避免串号。
+- **订单页头部改用模板组件**：账户切换、刷新、筛选按钮从 `h()` 手写渲染迁到 `OrderHeaderSelectors.vue`，样式与交互不变。
+- 版本号同步至 3.5.30；后端 790 项测试通过（2 项条件跳过），前端 51 项测试、类型检查与 lint 通过。
+
 # Version 3.5.29
 
 安全响应头、故障编号与备份导入预检升级。

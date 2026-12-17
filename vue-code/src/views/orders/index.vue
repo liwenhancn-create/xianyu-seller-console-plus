@@ -20,6 +20,7 @@ import IconPackage from '@/components/icons/IconPackage.vue'
 import IconTruck from '@/components/icons/IconTruck.vue'
 
 import OrderTable from './components/OrderTable.vue'
+import OrderHeaderSelectors from './components/OrderHeaderSelectors.vue'
 
 const goodsPanelCollapsed = ref(true)
 const isDesktopCollapsed = computed(() => !isMobile.value && goodsPanelCollapsed.value)
@@ -73,40 +74,17 @@ const setHeaderContent = inject<(content: Component | null) => void>('setHeaderC
 
 const HeaderSelectors = defineComponent({
   setup() {
-    return () => h('div', { class: 'header-selectors' }, [
-      h('div', { class: 'header-select-wrap' }, [
-        h('select', {
-          class: 'header-select',
-          onChange: (e: Event) => {
-            const val = (e.target as HTMLSelectElement).value
-            selectedAccountId.value = val ? parseInt(val) : null
-            handleAccountChange()
-          }
-        }, [
-          h('option', { value: '', disabled: true, selected: !selectedAccountId.value }, '账号'),
-          ...accounts.value.map(acc =>
-            h('option', {
-              value: acc.id.toString(),
-              selected: selectedAccountId.value === acc.id
-            }, accountDisplayName(acc))
-          )
-        ]),
-        h(IconChevronDown, { class: 'header-select-icon' })
-      ]),
-      h('button', {
-        class: ['header-refresh-btn', { 'header-refresh-btn--loading': loading.value }],
-        disabled: loading.value,
-        onClick: loadOrders
-      }, [
-        h(IconRefresh, { class: 'header-refresh-icon' })
-      ]),
-      h('button', {
-        class: 'header-filter-btn',
-        onClick: openFilterSheet
-      }, [
-        h(IconFilter, { class: 'header-filter-icon' })
-      ])
-    ])
+    return () => h(OrderHeaderSelectors, {
+      accounts: accounts.value,
+      loading: loading.value,
+      modelValue: selectedAccountId.value,
+      'onUpdate:modelValue': (val: number | null) => {
+        selectedAccountId.value = val
+        handleAccountChange()
+      },
+      onRefresh: loadOrders,
+      onFilter: openFilterSheet
+    })
   }
 })
 

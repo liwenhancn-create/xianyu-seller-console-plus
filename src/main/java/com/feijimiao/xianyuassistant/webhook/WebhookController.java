@@ -2,6 +2,7 @@ package com.feijimiao.xianyuassistant.webhook;
 
 import com.feijimiao.xianyuassistant.common.ResultObject;
 import com.feijimiao.xianyuassistant.rbac.annotation.RequirePermission;
+import com.feijimiao.xianyuassistant.webhook.dto.WebhookDeliveryPageVO;
 import com.feijimiao.xianyuassistant.webhook.dto.WebhookDeliveryVO;
 import com.feijimiao.xianyuassistant.webhook.dto.WebhookVO;
 import com.feijimiao.xianyuassistant.webhook.entity.WebhookConfig;
@@ -72,5 +73,19 @@ public class WebhookController {
             @PathVariable Long id,
             @RequestParam(defaultValue = "50") int limit) {
         return ResultObject.success(webhookService.listDeliveries(id, limit));
+    }
+
+    /**
+     * 投递历史游标分页（兼容旧接口）：beforeId 为空时取最新一页，返回 hasMore 与下一页游标。
+     * status 在服务端筛选，避免只筛当前已加载的一页造成误判。
+     */
+    @GetMapping("/{id}/deliveries/page")
+    @RequirePermission("webhook:read")
+    public ResultObject<WebhookDeliveryPageVO> deliveryPage(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long beforeId,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "50") int limit) {
+        return ResultObject.success(webhookService.listDeliveriesPage(id, beforeId, status, limit));
     }
 }

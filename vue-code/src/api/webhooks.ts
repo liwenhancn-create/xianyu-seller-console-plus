@@ -62,3 +62,15 @@ export interface WebhookDelivery {
 export function getWebhookDeliveries(id: number, limit = 50) {
   return request<WebhookDelivery[]>({ url: `/webhooks/${id}/deliveries`, method: 'GET', params: { limit } })
 }
+
+export interface WebhookDeliveryPage {
+  items: WebhookDelivery[]
+  hasMore: boolean
+  nextBeforeId: number | null
+  limit: number
+  status: string | null
+}
+
+export function getWebhookDeliveryPage(id: number, params: { limit?: number; beforeId?: number | null; status?: string }) {
+  return request<WebhookDeliveryPage>({ url: `/webhooks/${id}/deliveries/page`, method: 'GET', params })
+}

@@ -72,7 +72,10 @@ public class AsyncConfig implements AsyncConfigurer {
         
         // 等待时间（秒）
         executor.setAwaitTerminationSeconds(shutdownAwaitSeconds);
-        
+
+        // 异步日志沿用提交线程的 requestId，便于把后台任务与触发它的请求关联起来
+        executor.setTaskDecorator(new MdcTaskDecorator());
+
         executor.initialize();
         return executor;
     }
@@ -90,6 +93,7 @@ public class AsyncConfig implements AsyncConfigurer {
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(false);
         executor.setAwaitTerminationSeconds(qrLoginShutdownAwaitSeconds);
+        executor.setTaskDecorator(new MdcTaskDecorator());
         return executor;
     }
 
