@@ -6,6 +6,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.feijimiao.xianyuassistant.exception.BusinessException;
 import com.feijimiao.xianyuassistant.security.PublicAddressPolicy;
+import com.feijimiao.xianyuassistant.webhook.dto.WebhookDeliveryPageVO;
 import com.feijimiao.xianyuassistant.webhook.dto.WebhookDeliveryVO;
 import com.feijimiao.xianyuassistant.webhook.dto.WebhookVO;
 import com.feijimiao.xianyuassistant.webhook.entity.WebhookConfig;
@@ -316,6 +317,41 @@ public class WebhookService {
             result.add(toDeliveryVO(record));
         }
         return result;
+    }
+
+    private static final java.util.Set<String> DELIVERY_STATUSES =
+            java.util.Set.of("PENDING", "SUCCESS", "FAILED", "UNKNOWN");
+
+    /**
+     * 投递历史游标分页：按 ID 倒序返回 limit 条，多取一条判断 hasMore。
+     * beforeId 为空表示第一页；status 只接受 PENDING/SUCCESS/FAILED/UNKNOWN。
+     */
+    public WebhookDeliveryPageVO listDeliveriesPage(Long webhookId, Long beforeId, String status, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit <= 0 ? 50 : limit, 200));
+        String normalizedStatus = status == null ? "" : status.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!normalizedStatus.isEmpty() && !DELIVERY_STATUSES.contains(normalizedStatus)) {
+            throw new BusinessException("无效的投递状态筛选: " + status);
+        }
+        LambdaQueryWrapper<WebhookDelivery> wrapper = new LambdaQueryWrapper<WebhookDelivery>()
+                .eq(WebhookDelivery::getWebhookId, webhookId)
+                .lt(beforeId != null, WebhookDelivery::getId, beforeId)
+                .eq(!normalizedStatus.isEmpty(), WebhookDelivery::getStatus, normalizedStatus)
+                .orderByDesc(WebhookDelivery::getId)
+                .last("LIMIT " + (safeLimit + 1));
+        List<WebhookDelivery> records = deliveryMapper.selectList(wrapper);
+        boolean hasMore = records.size() > safeLimit;
+        List<WebhookDelivery> page = hasMore ? records.subList(0, safeLimit) : records;
+        List<WebhookDeliveryVO> items = new ArrayList<>(page.size());
+        for (WebhookDelivery record : page) {
+            items.add(toDeliveryVO(record));
+        }
+        WebhookDeliveryPageVO vo = new WebhookDeliveryPageVO();
+        vo.setItems(items);
+        vo.setHasMore(hasMore);
+        vo.setNextBeforeId(hasMore && !items.isEmpty() ? items.get(items.size() - 1).getId() : null);
+        vo.setLimit(safeLimit);
+        vo.setStatus(normalizedStatus.isEmpty() ? null : normalizedStatus);
+        return vo;
     }
 
     // ==================== 内部方法 ====================

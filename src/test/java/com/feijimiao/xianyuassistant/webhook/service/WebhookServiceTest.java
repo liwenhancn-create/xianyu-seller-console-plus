@@ -2,6 +2,7 @@ package com.feijimiao.xianyuassistant.webhook.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.feijimiao.xianyuassistant.exception.BusinessException;
+import com.feijimiao.xianyuassistant.webhook.dto.WebhookDeliveryPageVO;
 import com.feijimiao.xianyuassistant.webhook.dto.WebhookDeliveryVO;
 import com.feijimiao.xianyuassistant.webhook.dto.WebhookVO;
 import com.feijimiao.xianyuassistant.webhook.entity.WebhookConfig;
@@ -288,6 +289,55 @@ class WebhookServiceTest {
             release.countDown();
             executor.shutdownNow();
         }
+    }
+
+    private WebhookDelivery delivery(long id, String status) {
+        WebhookDelivery record = new WebhookDelivery();
+        record.setId(id);
+        record.setWebhookId(1L);
+        record.setEvent("delivery.completed");
+        record.setStatus(status);
+        record.setAttempts(1);
+        record.setPayloadJson("{\"orderId\":\"O1\"}");
+        return record;
+    }
+
+    @Test
+    void deliveryPageReturnsCursorAndHasMore() {
+        when(deliveryMapper.selectList(any())).thenReturn(java.util.List.of(
+                delivery(9L, "SUCCESS"), delivery(8L, "FAILED"), delivery(7L, "SUCCESS")));
+
+        WebhookDeliveryPageVO page = service().listDeliveriesPage(1L, null, null, 2);
+
+        assertThat(page.getItems()).hasSize(2);
+        assertThat(page.isHasMore()).isTrue();
+        assertThat(page.getNextBeforeId()).isEqualTo(8L);
+        assertThat(page.getLimit()).isEqualTo(2);
+        assertThat(page.getStatus()).isNull();
+    }
+
+    @Test
+    void deliveryPageLastPageHasNoCursor() {
+        when(deliveryMapper.selectList(any())).thenReturn(java.util.List.of(delivery(3L, "SUCCESS")));
+
+        WebhookDeliveryPageVO page = service().listDeliveriesPage(1L, 4L, "success", 50);
+
+        assertThat(page.getItems()).hasSize(1);
+        assertThat(page.isHasMore()).isFalse();
+        assertThat(page.getNextBeforeId()).isNull();
+        assertThat(page.getStatus()).isEqualTo("SUCCESS");
+    }
+
+    @Test
+    void deliveryPageNormalizesLimitAndRejectsUnknownStatus() {
+        WebhookService svc = service();
+        assertThatThrownBy(() -> svc.listDeliveriesPage(1L, null, "BOGUS", 10))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("投递状态");
+
+        when(deliveryMapper.selectList(any())).thenReturn(java.util.List.of());
+        assertThat(svc.listDeliveriesPage(1L, null, "  ", 0).getLimit()).isEqualTo(50);
+        assertThat(svc.listDeliveriesPage(1L, null, null, 999).getLimit()).isEqualTo(200);
     }
 
     private void awaitVerify(Runnable verification) throws InterruptedException {
