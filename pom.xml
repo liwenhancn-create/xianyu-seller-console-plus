@@ -73,7 +73,7 @@
         <dependency>
             <groupId>com.microsoft.playwright</groupId>
             <artifactId>playwright</artifactId>
-            <version>1.64.0</version>
+            <version>1.65.2</version>
         </dependency>
 
         <dependency>
@@ -105,13 +105,13 @@
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
-            <version>3.5.18.1</version>
+            <version>3.5.19</version>
         </dependency>
         <!-- 3.5.9+ 分页插件（PaginationInnerInterceptor）拆分至独立构件，版本须与 starter 一致 -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-jsqlparser</artifactId>
-            <version>3.5.18.1</version>
+            <version>3.5.19</version>
         </dependency>
         <!-- EasyExcel 订单/库存导出 -->
         <dependency>
@@ -122,7 +122,7 @@
         <dependency>
             <groupId>org.xerial</groupId>
             <artifactId>sqlite-jdbc</artifactId>
-            <version>3.54.1.0</version>
+            <version>3.55.0.0</version>
         </dependency>
         <!-- JWT -->
         <dependency>
