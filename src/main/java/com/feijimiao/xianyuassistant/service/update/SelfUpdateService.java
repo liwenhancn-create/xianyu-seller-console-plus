@@ -101,7 +101,7 @@ public class SelfUpdateService {
     static final String OFFICIAL_RELEASE_PUBLIC_KEY =
             "MCowBQYDK2VwAyEAsstW68X2ZMRu5o2ZVHwBiV3m4YezlHuScQy3Jo/Lie4=";
 
-    @Value("${app.version:3.5.30}")
+    @Value("${app.version:3.5.31}")
     private String currentVersion;
 
     @Value("${app.self-update.enabled:true}")
@@ -151,6 +151,11 @@ public class SelfUpdateService {
      * 重启子进程后再完成覆盖。非 Windows 更新始终直接替换，不设置此字段。
      */
     private volatile Path pendingJarPath;
+    /**
+     * 本次进程由 .pending 侧置包拉起且已把新包回写到正式 JAR 路径时记录目标路径；
+     * 构造时优先以正式 JAR 作为更新基准，避免后续更新在 .pending 路径上层层嵌套。
+     */
+    static volatile Path pendingInstalledTarget;
     private final String unavailableReason;
 
     private volatile Status status = new Status(PHASE_IDLE, 0, 0, 0, null, null);
@@ -168,6 +173,13 @@ public class SelfUpdateService {
         Path homeSource = homeFile == null ? null : homeFile.toPath();
         Path detected = recoverFromBackupIfMissing(
                 detectCurrentJar(processArgs, System.getenv("XIANYU_ASSISTANT_JAR_PATH"), homeSource));
+        // 由 Windows 侧置换重启拉起时，启动握手已把新包回写正式 JAR；
+        // 后续更新以正式 JAR 为基准，而不是锚定在 .pending 暂存文件上。
+        Path installedTarget = pendingInstalledTarget;
+        if (installedTarget != null && Files.isRegularFile(installedTarget)) {
+            detected = installedTarget;
+        }
+        cleanupStalePending(detected);
         this.currentJarPath = detected;
         this.unavailableReason = detected == null
                 ? "未以独立 JAR 方式运行（如 IDE 开发模式），在线更新不可用；请通过发布页手动下载"
@@ -373,8 +385,10 @@ public class SelfUpdateService {
         ProcessHandle.Info info = ProcessHandle.current().info();
         String javaCommand = info.command().orElseGet(SelfUpdateService::currentJavaLauncher);
         String[] arguments = info.arguments().orElse(null);
-        List<String> command = buildRelaunchCommand(javaCommand, arguments,
-                launchJar, ProcessHandle.current().pid());
+        List<String> command = pendingJarPath != null && pendingJarPath.equals(launchJar)
+                ? buildRelaunchCommand(javaCommand, arguments, launchJar, ProcessHandle.current().pid(),
+                        pendingJarPath, currentJarPath)
+                : buildRelaunchCommand(javaCommand, arguments, launchJar, ProcessHandle.current().pid());
         try {
             ProcessBuilder builder = new ProcessBuilder(command);
             Path workDir = launchJar.toAbsolutePath().getParent();
@@ -447,6 +461,16 @@ public class SelfUpdateService {
      */
     static List<String> buildRelaunchCommand(String javaCommand, String[] originalArgs,
                                              Path jarPath, long parentPid) {
+        return buildRelaunchCommand(javaCommand, originalArgs, jarPath, parentPid, null, null);
+    }
+
+    /**
+     * 自拉起命令构造。pendingJar/targetJar 非空表示本次从 Windows 侧置包(.pending)重启：
+     * 新进程启动早期会把暂存包回写到正式 JAR 路径，因此需把两者一并传给它。
+     */
+    static List<String> buildRelaunchCommand(String javaCommand, String[] originalArgs,
+                                             Path jarPath, long parentPid,
+                                             Path pendingJar, Path targetJar) {
         List<String> command = new ArrayList<>();
         command.add(javaCommand);
         command.add("-D" + WAIT_FOR_PID_PROPERTY + "=" + parentPid);
@@ -472,6 +496,10 @@ public class SelfUpdateService {
         } else {
             command.add("-jar");
             command.add(jarPath.toString());
+        }
+        if (pendingJar != null && targetJar != null) {
+            command.add(1, "-D" + TARGET_JAR_PROPERTY + "=" + targetJar.toAbsolutePath());
+            command.add(1, "-D" + PENDING_JAR_PROPERTY + "=" + pendingJar.toAbsolutePath());
         }
         return command;
     }
@@ -541,12 +569,53 @@ public class SelfUpdateService {
         }
         Path pending = Path.of(pendingValue);
         Path target = Path.of(targetValue);
+        // 旧进程可能尚未完全退出（Windows 上 ProcessHandle 拿不到父进程存活状态，握手通常立即返回），
+        // 目标 JAR 仍被占用时短暂重试，等旧进程释放文件锁后再回写。不重试会导致新进程永远
+        // 运行在 .pending 上，下次通过启动脚本冷启动又退回旧版本。
+        long deadline = System.nanoTime() + RESTART_HANDSHAKE_TIMEOUT.toNanos();
+        Exception lastError = null;
+        while (System.nanoTime() < deadline) {
+            try {
+                installPendingJar(pending, target);
+                pendingInstalledTarget = target;
+                System.err.println("[restart] Windows 新包已替换到目标路径: " + target);
+                return;
+            } catch (Exception e) {
+                lastError = e;
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        System.err.println("[restart] Windows 新包置换失败: "
+                + (lastError == null ? "超时" : lastError.getClass().getSimpleName() + ": " + lastError.getMessage()));
+    }
+
+    /**
+     * 清理上次在线更新遗留的 .pending 侧置包（约 300MB）。当前进程若正从它运行则删除会失败，
+     * 忽略即可，下次冷启动（从正式 JAR 运行）时再清理。
+     */
+    static void cleanupStalePending(Path jarPath) {
+        if (jarPath == null) {
+            return;
+        }
+        String name = jarPath.getFileName().toString();
+        if (name.endsWith(".pending")) {
+            return;
+        }
+        Path stale = jarPath.resolveSibling(name + ".pending");
+        if (!Files.exists(stale)) {
+            return;
+        }
         try {
-            installPendingJar(pending, target);
-            System.err.println("[restart] Windows 新包已替换到目标路径: " + target);
+            if (Files.deleteIfExists(stale)) {
+                log.info("已清理上次更新遗留的暂存包: {}", stale);
+            }
         } catch (Exception e) {
-            System.err.println("[restart] Windows 新包置换失败: " + e.getClass().getSimpleName()
-                    + ": " + e.getMessage());
+            log.debug("暂存包仍被占用，稍后冷启动再清理: {}", stale);
         }
     }
 

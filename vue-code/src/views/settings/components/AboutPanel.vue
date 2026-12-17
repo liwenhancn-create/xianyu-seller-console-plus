@@ -6,7 +6,7 @@ declare const __APP_VERSION__: string
 
 defineOptions({ name: 'AboutPanel' })
 
-const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.5.30'
+const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.5.31'
 // 动态绑定资源路径，避免测试环境（Windows jsdom）对静态 src 的 file URL 解析问题
 const brandMark = '/brand-mark.svg'
 
@@ -38,7 +38,7 @@ async function copyDiagnostics() {
       <div class="about-hero__content">
         <p class="about-hero__eyebrow">PLUS COMMUNITY EDITION</p>
         <h2 id="about-title" class="about-hero__title">XianYu Seller Console <span class="about-plus-tag">Plus</span></h2>
-        <p class="about-hero__desc">在开源原版之上持续修补与增强的自托管闲鱼卖家控制台 · 基于上游 v3.5.30（Apache-2.0）</p>
+        <p class="about-hero__desc">在开源原版之上持续修补与增强的自托管闲鱼卖家控制台 · 基于上游 v3.5.31（Apache-2.0）</p>
         <div class="about-hero__meta">
           <span class="about-version">当前版本 v{{ appVersion }} · Plus</span>
           <span class="about-status"><span class="about-status__dot" aria-hidden="true"></span>本地服务运行中</span>
@@ -74,7 +74,7 @@ async function copyDiagnostics() {
     <section class="about-card" aria-labelledby="about-plus-title" style="margin-top:14px;">
       <div class="about-card__kicker">PLUS ENHANCEMENTS</div>
       <h3 id="about-plus-title" class="about-card__title">本分支增强了什么</h3>
-      <p class="about-card__desc">原版 v3.5.30 之外，由社区分支新增与修复的能力；上游提交的加固仅做合入与验证。</p>
+      <p class="about-card__desc">原版 v3.5.31 之外，由社区分支新增与修复的能力；上游提交的加固仅做合入与验证。</p>
       <ul class="about-list">
         <li><strong>每日经营日报</strong><span>每天 22:00 邮件汇总订单、自动发货、自动回复与账号状态，可在设置页手动触发</span></li>
         <li><strong>跨页面记住账号</strong><span>切换功能或刷新页面后保持上次所选账号</span></li>
@@ -85,6 +85,7 @@ async function copyDiagnostics() {
         <li><strong>投递历史分页</strong><span>Webhook 投递记录按游标继续加载更早记录，状态筛选由服务端执行</span></li>
         <li><strong>SQLite 日常保养</strong><span>每天凌晨截断 WAL、按空闲页比例 VACUUM，剩余磁盘不足时发出告警</span></li>
         <li><strong>异步日志关联</strong><span>异步任务日志沿用发起请求的 reqId，排查问题可按编号串起整条链路</span></li>
+        <li><strong>在线自动更新</strong><span>定时检查 GitHub 发布，SHA-256 校验后自动替换并重启；支持手动检查与更新</span></li>
         <li><strong>安全加固（合入上游）</strong><span>出站地址校验防 SSRF、ReDoS 防护、安全响应头、请求编号与备份导入预检</span></li>
       </ul>
     </section>

@@ -106,6 +106,56 @@ class SelfUpdateServiceTest {
     }
 
     @Test
+    void 侧置包自拉起命令注入置换属性(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
+        java.nio.file.Path target = dir.resolve("console.jar");
+        java.nio.file.Path pending = dir.resolve("console.jar.pending");
+        String[] args = {"-Xms256m", "-jar", target.toString()};
+        var command = SelfUpdateService.buildRelaunchCommand(
+                "java", args, pending, 99, pending, target);
+        assertThat(command).containsExactly(
+                "java",
+                "-D" + SelfUpdateService.PENDING_JAR_PROPERTY + "=" + pending.toAbsolutePath(),
+                "-D" + SelfUpdateService.TARGET_JAR_PROPERTY + "=" + target.toAbsolutePath(),
+                "-D" + SelfUpdateService.WAIT_FOR_PID_PROPERTY + "=99",
+                "-Xms256m", "-jar", pending.toAbsolutePath().toString());
+    }
+
+    @Test
+    void 握手完成后将侧置包回写到正式路径(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path target = dir.resolve("console.jar");
+        java.nio.file.Path pending = dir.resolve("console.jar.pending");
+        java.nio.file.Files.write(target, new byte[]{1, 2, 3});
+        java.nio.file.Files.write(pending, new byte[]{9, 8, 7});
+        System.setProperty(SelfUpdateService.WAIT_FOR_PID_PROPERTY, "999999999");
+        System.setProperty(SelfUpdateService.PENDING_JAR_PROPERTY, pending.toString());
+        System.setProperty(SelfUpdateService.TARGET_JAR_PROPERTY, target.toString());
+        try {
+            SelfUpdateService.awaitRestartHandshake();
+            assertThat(java.nio.file.Files.readAllBytes(target)).containsExactly(9, 8, 7);
+            assertThat(SelfUpdateService.pendingInstalledTarget).isEqualTo(target);
+        } finally {
+            System.clearProperty(SelfUpdateService.WAIT_FOR_PID_PROPERTY);
+            System.clearProperty(SelfUpdateService.PENDING_JAR_PROPERTY);
+            System.clearProperty(SelfUpdateService.TARGET_JAR_PROPERTY);
+            SelfUpdateService.pendingInstalledTarget = null;
+        }
+    }
+
+    @Test
+    void 冷启动清理遗留的侧置包(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path jar = dir.resolve("console.jar");
+        java.nio.file.Path pending = dir.resolve("console.jar.pending");
+        java.nio.file.Files.write(jar, new byte[]{1});
+        java.nio.file.Files.write(pending, new byte[]{2});
+        SelfUpdateService.cleanupStalePending(jar);
+        assertThat(java.nio.file.Files.exists(pending)).isFalse();
+        // 从 .pending 启动时不得误删自身
+        java.nio.file.Files.write(pending, new byte[]{2});
+        SelfUpdateService.cleanupStalePending(pending);
+        assertThat(java.nio.file.Files.exists(pending)).isTrue();
+    }
+
+    @Test
     void 握手在属性未设置或父进程不存在时立即返回() {
         // 属性未设置：快速通过
         long start = System.nanoTime();
