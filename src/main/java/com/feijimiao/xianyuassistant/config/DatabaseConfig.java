@@ -103,8 +103,14 @@ public class DatabaseConfig {
                             executedCount++;
                             log.debug("执行SQL成功: {}", cleanSql.substring(0, Math.min(50, cleanSql.length())));
                         } catch (Exception e) {
-                            log.error("执行SQL失败: {}", cleanSql, e);
-                            throw e;
+                            if (isIndexWaitingForMigration(cleanSql, e)) {
+                                // 旧库升级：schema.sql 的新索引可能引用尚未由迁移脚本添加的列。
+                                // 先跳过，随后 SchemaMigrator 补列、DatabaseInitListener 会补建该索引。
+                                log.warn("索引依赖的新列尚未迁移，跳过本次创建（启动后自动补建）: {}", cleanSql);
+                            } else {
+                                log.error("执行SQL失败: {}", cleanSql, e);
+                                throw e;
+                            }
                         }
                     }
                 }
@@ -123,6 +129,19 @@ public class DatabaseConfig {
             log.error("初始化数据库失败", e);
             throw new RuntimeException("初始化数据库失败: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * 判断是否为“旧库缺列导致新索引暂时建不出来”的可延迟错误。
+     * 仅放行 CREATE INDEX 且底层报 no such column 的场景，其余 SQL 错误照常抛出。
+     */
+    private boolean isIndexWaitingForMigration(String sql, Exception e) {
+        if (sql == null || e == null) {
+            return false;
+        }
+        String normalizedSql = sql.trim().toUpperCase(java.util.Locale.ROOT);
+        String message = e.getMessage() == null ? "" : e.getMessage().toLowerCase(java.util.Locale.ROOT);
+        return normalizedSql.startsWith("CREATE INDEX") && message.contains("no such column");
     }
 
     /**

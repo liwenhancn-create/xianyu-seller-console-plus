@@ -364,9 +364,18 @@ public class WebSocketTokenServiceImpl implements WebSocketTokenService {
             // 10. 发送请求（OkHttp能正确返回Set-Cookie头）
             try (Response httpResponse = httpClient.newCall(requestBuilder.build()).execute()) {
                 if (!httpResponse.isSuccessful()) {
-                    log.error("【账号{}】获取accessToken失败：HTTP {}", accountId, httpResponse.code());
+                    String errorBody = "";
+                    try {
+                        if (httpResponse.body() != null) {
+                            errorBody = httpResponse.body().string();
+                        }
+                    } catch (Exception ignored) {
+                        // 读取错误响应体失败不影响主流程
+                    }
+                    log.error("【账号{}】获取accessToken失败：HTTP {}，响应摘要: {}",
+                            accountId, httpResponse.code(), summarizeTokenFailureBody(errorBody));
                     return handleTokenFailure(
-                            accountId, retryCount, null, "HTTP " + httpResponse.code(),
+                            accountId, retryCount, errorBody, "HTTP " + httpResponse.code(),
                             forceRefresh, allowRetries, bypassCaptchaHold, hasLoginRefreshCount);
                 }
 
@@ -406,9 +415,11 @@ public class WebSocketTokenServiceImpl implements WebSocketTokenService {
 
                 // 检查ret字段
                 Object retObj = responseMap.get("ret");
+                String retSummary = "无ret字段";
                 if (retObj instanceof java.util.List) {
                     @SuppressWarnings("unchecked")
                     java.util.List<String> retList = (java.util.List<String>) retObj;
+                    retSummary = summarizeRetList(retList);
                     log.info("【账号{}】Token响应状态项数量: {}", accountId, retList.size());
 
                     boolean success = retList.stream().anyMatch(ret -> ret.contains("SUCCESS::调用成功"));
@@ -474,7 +485,8 @@ public class WebSocketTokenServiceImpl implements WebSocketTokenService {
                     }
                 }
 
-                log.error("【账号{}】获取accessToken失败，响应长度: {}", accountId, responseBody.length());
+                log.error("【账号{}】获取accessToken失败，ret={}，诊断: {}，响应长度: {}", accountId,
+                        retSummary, diagnoseTokenFailure(retSummary), responseBody.length());
 
                 // Token获取失败，进入失败处理流程
                 return handleTokenFailure(
@@ -492,8 +504,68 @@ public class WebSocketTokenServiceImpl implements WebSocketTokenService {
         }
     }
 
-    private void handleCaptchaRequired(Long accountId, Map<String, Object> dataMap) {
-        Object captchaUrlValue = dataMap != null ? dataMap.get("url") : null;
+    /**
+     * 把 Token 接口返回的 ret 摘要翻译成运维可执行的下一步建议（只用于日志，不参与业务判定）。
+     */
+    static String diagnoseTokenFailure(String retSummary) {
+        if (retSummary == null || retSummary.isBlank() || "[]".equals(retSummary.trim())) {
+            return "未返回状态项，按未知失败交由退避重试";
+        }
+        if (retSummary.contains("FAIL_SYS_USER_VALIDATE")) {
+            return "需要滑块验证：请按控制台提示完成人工验证，完成前不要反复重试";
+        }
+        if (retSummary.contains("RGV587_ERROR")) {
+            return "触发平台风控：已转入人工验证/暂停流程，请停止高频操作并稍后再试";
+        }
+        if (retSummary.contains("FAIL_SYS_SESSION_EXPIRED")
+                || retSummary.contains("FAIL_SYS_TOKEN_EXOIRED")
+                || retSummary.contains("FAIL_SYS_TOKEN_EXPIRED")
+                || retSummary.contains("令牌过期")) {
+            return "会话或令牌已过期：先尝试自动续期，仍失败需在控制台重新扫码登录";
+        }
+        if (retSummary.contains("被挤爆啦")) {
+            return "平台接口繁忙：本轮不重试，等待退避后再试";
+        }
+        return "未归类的失败状态：保留 ret 原文供排查";
+    }
+
+    /**
+     * 把 Token 接口返回的 ret 列表压成可安全落日志的一行摘要。
+     * ret 通常形如 ["FAIL_SYS_SESSION_EXPIRED::Session过期"]，只保留前 3 项并截断，
+     * 不记录 Cookie、accessToken 或完整响应体，避免凭据/长尾数据进日志。
+     */
+    private String summarizeRetList(java.util.List<String> retList) {
+        if (retList == null || retList.isEmpty()) {
+            return "[]";
+        }
+        String summary = retList.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(s -> s.replaceAll("[\\r\\n\\t]", " ").trim())
+                .filter(s -> !s.isEmpty())
+                .distinct()
+                .limit(3)
+                .collect(java.util.stream.Collectors.joining(" | "));
+        return truncateLogSnippet(summary, 180);
+    }
+
+    private String summarizeTokenFailureBody(String body) {
+        if (body == null || body.isBlank()) {
+            return "空";
+        }
+        String compact = body.replaceAll("[\\r\\n\\t]+", " ").trim();
+        return truncateLogSnippet(compact, 220);
+    }
+
+    private static String truncateLogSnippet(String value, int maxLength) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() <= maxLength
+                ? value
+                : value.substring(0, maxLength) + "...(len=" + value.length() + ")";
+    }
+
+    private void handleCaptchaRequired(Long accountId, Map<String, Object> dataMap) {        Object captchaUrlValue = dataMap != null ? dataMap.get("url") : null;
         String captchaUrl = captchaUrlValue instanceof String ? (String) captchaUrlValue : "";
         pendingCaptchaAccounts.put(accountId, captchaUrl);
         captchaTimestamps.put(accountId, System.currentTimeMillis());
