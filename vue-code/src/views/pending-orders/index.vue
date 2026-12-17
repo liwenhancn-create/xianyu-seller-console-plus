@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useVisibilityPolling } from '@/composables/useVisibilityPolling'
 import { getAccountList } from '@/api/account'
 import { accountDisplayName } from '@/utils'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import { getPendingOrders, deliverPendingOrders, consignDummyDelivery, type PendingOrder } from '@/api/order'
 import { toast } from '@/utils/toast'
 import { showConfirm } from '@/utils/confirm'
@@ -11,7 +12,7 @@ import type { Account } from '@/types'
 
 
 const accounts = ref<Account[]>([])
-const selectedAccountId = ref<number | null>(null)
+const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
 const pendingOrders = ref<PendingOrder[]>([])
 const loading = ref(false)
 const loadError = ref('')
@@ -45,8 +46,8 @@ const loadAccounts = async () => {
     const res = await getAccountList()
     if ((res.code === 200 || res.code === 0) && res.data) {
       accounts.value = res.data.accounts || []
-      if (accounts.value.length > 0 && !selectedAccountId.value) {
-        selectedAccountId.value = Number(accounts.value[0].id)
+      if (accounts.value.length > 0) {
+        ensureSelectedAccount(accounts.value)
         loadOrders()
       }
     } else {

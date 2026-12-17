@@ -4,6 +4,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'
 import { accountDisplayName } from '@/utils'
 import { getAccountList } from '@/api/account'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import {
   deleteDeliveryTemplate,
   listDeliveryTemplates,
@@ -15,7 +16,7 @@ import type { Account } from '@/types'
 import { toast } from '@/utils/toast'
 
 const accounts = ref<Account[]>([])
-const selectedAccountId = ref<number | null>(null)
+const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
 const templates = ref<DeliveryTemplate[]>([])
 const selectedId = ref<number | null>(null)
 const loading = ref(false)
@@ -135,7 +136,7 @@ async function loadAccounts() {
   try {
     const response = await getAccountList()
     accounts.value = response.data?.accounts || []
-    selectedAccountId.value = accounts.value[0]?.id || null
+    ensureSelectedAccount(accounts.value)
     form.value.xianyuAccountId = selectedAccountId.value || 0
     await loadTemplates()
   } catch (error) {

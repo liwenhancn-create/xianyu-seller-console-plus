@@ -122,8 +122,15 @@ Token 接口失败时，上游日志只有：
 - **备份预检缺失字段确定性排序**：`DataBackupServiceImpl.resolveModulesToImport()` 先收集全部缺失必需字段，排序后一次性写入报错；`findMissingListKeys()` 返回的缺失列表同样排序，避免 `Set.of(...)` 随机遍历顺序导致预检界面/报错抖动。修复了上游 `DataBackupPreflightTest.reportsMissingRequiredFieldsAsError` 因顺序随机而失败的问题。
 - **ReDoS 回归守卫**：`AIChatControllerPolishDeliveryContentTest.rejectsPathologicallyLongModelOutputBeforeAnyFragmentScanning` 使用 12 万字符纯字母模型输出，断言 2 秒内返回「超过200字」，防止未来重构把长度检查移回扫描之后。
 
+## 8. 选中账号跨页面记忆
+
+- 新增 `vue-code/src/composables/useSelectedAccount.ts`：选中账号改为模块级单例并持久化到 `localStorage`（`xianyu_selected_account_id`）。
+- 在商品管理、自动发货、自动回复、消息管理、发货记录、操作日志、待发货订单、发货模板、卡密仓库、商品发布、评价中心、连接管理、计划任务之间切换时保留上次选择的账号，不再回到第一个账号；刷新/重启后同样恢复。
+- 仅当已选账号被删除或不在当前账号列表中时回落到第一个账号；列表为空时清空选择。
+- 新增 `vue-code/tests/selected-account-persistence.test.ts`（5 项）。
+
 ## 验证记录（3.5.29 合并后）
 
 - 后端：全量单元测试见 Release 说明（本轮按新增/安全/回归用例先跑 74 项全部通过，随后执行全量 `mvnw package`）。
-- 前端：`npm test` 10 个测试文件 45 项通过；`npm run build` 通过（Vue 3 + Vite）。
+- 前端：`npm test` 11 个测试文件 50 项通过；`npm run build` 通过（Vue 3 + Vite）。
 - 前端构建在受限环境中若因 Vite `emptyOutDir` 一次删除超过 50 个旧构建产物被拦截，可先删除 `src/main/resources/static/assets`（未跟踪的构建产物）再执行 `npm run build`。

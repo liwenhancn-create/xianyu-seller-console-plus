@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, computed } from 'vue'
 import { getAccountList } from '@/api/account'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import {
   recommendCategory,
   publishItem,
@@ -30,7 +31,7 @@ import type { Account } from '@/types'
 
 // ============ 账号 ============
 const accounts = ref<Account[]>([])
-const selectedAccountId = ref<number | null>(null)
+const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
 const loadingAccounts = ref(false)
 const selectedAccountLabel = computed(() => {
   const acc = accounts.value.find(a => a.id === selectedAccountId.value)
@@ -43,8 +44,8 @@ const loadAccounts = async () => {
     const res = await getAccountList()
     if (res.code === 200 && res.data?.accounts) {
       accounts.value = res.data.accounts
-      if (accounts.value.length > 0 && selectedAccountId.value === null) {
-        selectedAccountId.value = accounts.value[0].id
+      if (accounts.value.length > 0) {
+        ensureSelectedAccount(accounts.value)
       }
     }
   } catch (e) {

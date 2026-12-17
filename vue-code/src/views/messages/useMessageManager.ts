@@ -2,6 +2,7 @@ import { ref, computed, nextTick } from 'vue'
 import { getAccountList } from '@/api/account'
 import { getMessageList } from '@/api/message'
 import { getGoodsList } from '@/api/goods'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import { showInfo } from '@/utils'
 import type { Account } from '@/types'
 import type { ChatMessage } from '@/api/message'
@@ -11,7 +12,7 @@ export function useMessageManager() {
   const loading = ref(false)
   const silentLoading = ref(false)
   const accounts = ref<Account[]>([])
-  const selectedAccountId = ref<number | null>(null)
+  const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
   const goodsIdFilter = ref('')
   const messageList = ref<ChatMessage[]>([])
   const currentPage = ref(1)
@@ -98,8 +99,8 @@ export function useMessageManager() {
       const response = await getAccountList()
       if (response.code === 0 || response.code === 200) {
         accounts.value = response.data?.accounts || []
-        if (accounts.value.length > 0 && !selectedAccountId.value) {
-          selectedAccountId.value = accounts.value[0]?.id ?? null
+        if (accounts.value.length > 0) {
+          ensureSelectedAccount(accounts.value)
           await loadMessages()
           await loadGoodsList()
         }

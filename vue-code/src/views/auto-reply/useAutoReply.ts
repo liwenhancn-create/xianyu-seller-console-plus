@@ -1,6 +1,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAccountList } from '@/api/account'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import { getGoodsList, updateAutoReplyStatus, getAutoReplyConfig, updateAutoReplyConfig, getAutoReplyRecords, getPendingAutoReplyRecords, confirmAutoReplyRecord, dismissAutoReplyRecord } from '@/api/goods'
 import { chatTestWithAI, consumeAIStream, putNewDataToRAG, queryRAGData, deleteRAGData, saveFixedMaterial, getFixedMaterial, syncDetailToFixedMaterial } from '@/api/ai'
 import type { RAGDataItem } from '@/api/ai'
@@ -55,7 +56,7 @@ export function useAutoReply() {
 
   const saving = ref(false)
   const accounts = ref<Account[]>([])
-  const selectedAccountId = ref<number | null>(null)
+  const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
   const goodsList = ref<GoodsItemWithConfig[]>([])
   const selectedGoods = ref<GoodsItemWithConfig | null>(null)
 
@@ -197,8 +198,8 @@ export function useAutoReply() {
           }
         }
 
-        if (accounts.value.length > 0 && !selectedAccountId.value) {
-          selectedAccountId.value = accounts.value[0]?.id || null
+        if (accounts.value.length > 0) {
+          ensureSelectedAccount(accounts.value)
           loadGoods()
         }
       }

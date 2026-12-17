@@ -3,6 +3,7 @@ import { getAccountList } from '@/api/account'
 import { queryOperationLogs, deleteOldLogs } from '@/api/operation-log'
 import type { OperationLog } from '@/api/operation-log'
 import type { Account } from '@/types'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import { showSuccess, showError, showInfo, accountDisplayName, accountAvatarChar } from '@/utils'
 
 // Operation type config
@@ -44,7 +45,7 @@ const operationStatuses = [
 export function useOperationLog() {
   const loading = ref(false)
   const accounts = ref<Account[]>([])
-  const selectedAccountId = ref<number | null>(null)
+  const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
   const logs = ref<OperationLog[]>([])
   const total = ref(0)
   const page = ref(1)
@@ -166,8 +167,8 @@ export function useOperationLog() {
       const response = await getAccountList()
       if (response.code === 0 || response.code === 200) {
         accounts.value = response.data?.accounts || []
-        if (accounts.value.length > 0 && !selectedAccountId.value) {
-          selectedAccountId.value = accounts.value[0]?.id ?? null
+        if (accounts.value.length > 0) {
+          ensureSelectedAccount(accounts.value)
           loadLogs()
         }
       }

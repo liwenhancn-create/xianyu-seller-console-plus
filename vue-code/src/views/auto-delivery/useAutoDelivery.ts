@@ -1,6 +1,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAccountList } from '@/api/account'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import { getGoodsList, updateAutoDeliveryStatus, updateAutoConfirmShipment, batchUpdateGoodsConfig } from '@/api/goods'
 import {
   getAutoDeliveryConfig,
@@ -69,7 +70,7 @@ export function useAutoDelivery() {
   let deliveryPolishAbortController: AbortController | null = null
   let deliveryPolishRequestId = 0
   const accounts = ref<Account[]>([])
-  const selectedAccountId = ref<number | null>(null)
+  const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
   const goodsList = ref<GoodsItemWithConfig[]>([])
   const selectedGoods = ref<GoodsItemWithConfig | null>(null)
   const currentConfig = ref<AutoDeliveryConfig | null>(null)
@@ -223,8 +224,8 @@ export function useAutoDelivery() {
           }
         }
 
-        if (accounts.value.length > 0 && !selectedAccountId.value) {
-          selectedAccountId.value = accounts.value[0]?.id || null
+        if (accounts.value.length > 0) {
+          ensureSelectedAccount(accounts.value)
           await Promise.all([loadGoods(), loadDeliveryBlockRules()])
         }
       }

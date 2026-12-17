@@ -2,6 +2,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { showConfirm } from '@/utils/confirm'
 import { getAccountList } from '@/api/account'
 import { getConnectionStatus, startConnection, stopConnection } from '@/api/websocket'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import { showSuccess, showError, showInfo, accountDisplayName, accountAvatarChar} from '@/utils'
 import type { Account } from '@/types'
 
@@ -28,7 +29,7 @@ interface LogEntry {
 export function useConnectionManager() {
   const loading = ref(false)
   const accounts = ref<Account[]>([])
-  const selectedAccountId = ref<number | null>(null)
+  const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
   const connectionStatus = ref<ConnectionStatus | null>(null)
   const statusLoading = ref(false)
   const logs = ref<LogEntry[]>([])
@@ -51,6 +52,7 @@ export function useConnectionManager() {
       const response = await getAccountList()
       if (response.code === 0 || response.code === 200) {
         accounts.value = response.data?.accounts || []
+        ensureSelectedAccount(accounts.value)
         loadAllConnectionStatuses()
       } else {
         throw new Error(response.msg || '获取账号列表失败')

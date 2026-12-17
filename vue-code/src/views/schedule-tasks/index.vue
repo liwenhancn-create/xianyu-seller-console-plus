@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { getAccountList } from '@/api/account'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import { accountDisplayName } from '@/utils'
 import {
   createScheduleTask, deleteScheduleTask, getScheduleTasks, toggleScheduleTask,
@@ -34,7 +35,10 @@ async function load() {
     if (taskRes.code === 200) tasks.value = taskRes.data || []
     if (accountRes.code === 200) {
       accounts.value = accountRes.data?.accounts || []
-      if (!form.value.accountId && accounts.value.length) form.value.accountId = accounts.value[0].id
+      if (accounts.value.length) {
+        const accountId = useSelectedAccount().ensureSelectedAccount(accounts.value)
+        if (!form.value.accountId) form.value.accountId = accountId
+      }
     }
   } catch (e) { toast.error(e instanceof Error ? e.message : '加载计划任务失败') }
   finally { loading.value = false }

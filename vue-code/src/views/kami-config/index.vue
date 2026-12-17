@@ -20,12 +20,13 @@ import {
   type KamiItem
 } from '@/api/kami-config'
 import { getAccountList } from '@/api/account'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import { exportKami } from '@/api/export'
 import type { Account } from '@/types'
 import IconChevronDown from '@/components/icons/IconChevronDown.vue'
 
 const accounts = ref<Account[]>([])
-const selectedAccountId = ref<number | null>(null)
+const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
 const kamiConfigs = ref<KamiConfig[]>([])
 const configLoading = ref(false)
 
@@ -105,8 +106,11 @@ const loadAccounts = async () => {
     const res = await getAccountList()
     if (res.code === 200 && res.data) {
       accounts.value = res.data.accounts || []
-      if (accounts.value.length > 0 && !selectedAccountId.value) {
-        selectedAccountId.value = accounts.value[0]!.id
+      const previousAccountId = selectedAccountId.value
+      const accountId = ensureSelectedAccount(accounts.value)
+      // 账号未变化时 watch 不会触发，需要手动加载
+      if (accountId && accountId === previousAccountId) {
+        loadKamiConfigs()
       }
     }
   } catch (e) {

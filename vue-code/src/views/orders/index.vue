@@ -35,6 +35,7 @@ const {
   goodsListRef,
   onlyOnSale,
   selectedGoodsId,
+  selectedAccountId,
   queryParams,
   totalPages,
   loadAccounts,
@@ -78,15 +79,15 @@ const HeaderSelectors = defineComponent({
           class: 'header-select',
           onChange: (e: Event) => {
             const val = (e.target as HTMLSelectElement).value
-            queryParams.xianyuAccountId = val ? parseInt(val) : undefined
+            selectedAccountId.value = val ? parseInt(val) : null
             handleAccountChange()
           }
         }, [
-          h('option', { value: '', disabled: true, selected: !queryParams.xianyuAccountId }, '账号'),
+          h('option', { value: '', disabled: true, selected: !selectedAccountId.value }, '账号'),
           ...accounts.value.map(acc =>
             h('option', {
               value: acc.id.toString(),
-              selected: queryParams.xianyuAccountId === acc.id
+              selected: selectedAccountId.value === acc.id
             }, accountDisplayName(acc))
           )
         ]),
@@ -257,7 +258,7 @@ const handleExportExcel = async () => {
       <div class="orders__actions">
         <div class="orders__select-wrap">
           <select
-            v-model="queryParams.xianyuAccountId"
+            v-model="selectedAccountId"
             class="orders__select"
             @change="handleAccountChange"
           >

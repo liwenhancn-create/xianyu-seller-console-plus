@@ -5,6 +5,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import { toast } from '@/utils/toast'
 import { accountDisplayName } from '@/utils'
 import { getAccountList } from '@/api/account'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import { cancelReview, confirmReview, getReviewRecords, getReviewRules, retryReview, saveReviewRule, type ReviewRecord, type ReviewRule } from '@/api/reviews'
 import type { Account } from '@/types'
 
@@ -13,7 +14,7 @@ const rules = ref<ReviewRule[]>([])
 const records = ref<ReviewRecord[]>([])
 const loading = ref(true)
 const saving = ref(false)
-const selectedAccountId = ref<number | null>(null)
+const selectedAccountId = useSelectedAccount().selectedAccountId
 const form = ref({ enabled: 0, delaySeconds: 86400, template: '感谢您的支持，祝您生活愉快！', requireManualConfirm: 1, maxRetries: 3 })
 
 const statusLabel: Record<string, string> = { WAITING_CONFIRM: '待确认', PENDING: '待执行', MANUAL_REQUIRED: '需人工处理', SUBMITTED: '已提交', CANCELLED: '已取消' }
@@ -25,7 +26,7 @@ async function load() {
     accounts.value = accountRes.data?.accounts || []
     rules.value = ruleRes.data || []
     records.value = recordRes.data || []
-    if (selectedAccountId.value == null) selectedAccountId.value = accounts.value[0]?.id || null
+    if (accounts.value.length > 0) useSelectedAccount().ensureSelectedAccount(accounts.value)
     applyRule()
   } catch (e) { toast.error(e instanceof Error ? e.message : '加载评价中心失败') }
   finally { loading.value = false }

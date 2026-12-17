@@ -4,6 +4,7 @@ import { getAccountList } from '@/api/account'
 import { getGoodsList, type GoodsItemWithConfig } from '@/api/goods'
 import type { DeliveryRecordVO, DeliveryRecordQueryReq } from '@/api/order'
 import type { Account } from '@/types'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 import { showSuccess, showError } from '@/utils'
 import { formatTime } from '@/utils'
 
@@ -16,6 +17,7 @@ export function useOrderManager() {
   const orderList = ref<DeliveryRecordItem[]>([])
   const total = ref(0)
   const accounts = ref<Account[]>([])
+  const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
 
   const goodsList = ref<GoodsItemWithConfig[]>([])
   const goodsTotal = ref(0)
@@ -44,8 +46,8 @@ export function useOrderManager() {
       const response = await getAccountList()
       if (response.code === 0 || response.code === 200) {
         accounts.value = response.data?.accounts || []
-        if (accounts.value.length > 0 && !queryParams.xianyuAccountId) {
-          queryParams.xianyuAccountId = accounts.value[0]?.id
+        if (accounts.value.length > 0) {
+          queryParams.xianyuAccountId = ensureSelectedAccount(accounts.value) ?? undefined
         }
       }
     } catch (error) {
@@ -54,6 +56,7 @@ export function useOrderManager() {
   }
 
   const handleAccountChange = () => {
+    queryParams.xianyuAccountId = selectedAccountId.value ?? undefined
     queryParams.pageNum = 1
     queryParams.keyword = undefined
     selectedGoodsId.value = null
@@ -328,6 +331,7 @@ export function useOrderManager() {
     goodsCurrentPage,
     onlyOnSale,
     selectedGoodsId,
+    selectedAccountId,
     queryParams,
     dialogs,
     confirmTarget,

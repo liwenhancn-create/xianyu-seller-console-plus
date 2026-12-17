@@ -20,6 +20,7 @@ import { showConfirm } from '@/utils/confirm'
 import { getGoodsStatusText, formatPrice, formatTime } from '@/utils'
 import type { Account } from '@/types'
 import type { GoodsItemWithConfig, SyncProgressResponse } from '@/api/goods'
+import { useSelectedAccount } from '@/composables/useSelectedAccount'
 
 /** 只有在售商品可以下架 */
 const SELLABLE_STATUS = 0
@@ -32,7 +33,7 @@ export function useGoodsManager() {
   const loading = ref(false)
   const refreshing = ref(false)
   const accounts = ref<Account[]>([])
-  const selectedAccountId = ref<number | null>(null)
+  const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
   const statusFilter = ref<string>('')
   const goodsList = ref<GoodsItemWithConfig[]>([])
   const currentPage = ref(1)
@@ -142,8 +143,8 @@ export function useGoodsManager() {
       const response = await getAccountList()
       if (response.code === 0 || response.code === 200) {
         accounts.value = response.data?.accounts || []
-        if (accounts.value.length > 0 && !selectedAccountId.value) {
-          selectedAccountId.value = accounts.value[0]?.id || null
+        if (accounts.value.length > 0) {
+          ensureSelectedAccount(accounts.value)
           await loadGoods()
         }
       }
