@@ -500,11 +500,11 @@ onMounted(() => {
               <textarea
                 v-model="configForm.autoDeliveryContent"
                 class="ad__textarea"
-                placeholder="请输入自动发货内容，买家下单后将自动发送此内容（最多200字）"
-                maxlength="200"
+                placeholder="请输入自动发货内容，买家下单后将自动发送此内容（最多220字）"
+                maxlength="220"
               ></textarea>
               <div class="ad__textarea-footer">
-                <span class="ad__textarea-hint">支持文本、链接、卡密等内容，最多200字</span>
+                <span class="ad__textarea-hint">支持文本、链接、卡密等内容，最多220字</span>
                 <div class="ad__textarea-meta">
                   <button
                     type="button"
@@ -518,7 +518,7 @@ onMounted(() => {
                     <IconSparkle />
                     {{ polishingDeliveryContent ? '润色中' : 'AI 润色' }}
                   </button>
-                  <span class="ad__textarea-count">{{ configForm.autoDeliveryContent.length }} / 200</span>
+                  <span class="ad__textarea-count">{{ configForm.autoDeliveryContent.length }} / 220</span>
                 </div>
               </div>
 

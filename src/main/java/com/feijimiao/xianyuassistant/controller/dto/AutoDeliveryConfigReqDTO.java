@@ -3,6 +3,7 @@ package com.feijimiao.xianyuassistant.controller.dto;
 import lombok.Data;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /**
  * 自动发货配置请求DTO
@@ -36,6 +37,7 @@ public class AutoDeliveryConfigReqDTO {
 
     private String skuName;
 
+    @Size(max = 220, message = "自动发货内容不能超过220字")
     private String autoDeliveryContent;
 
     /**

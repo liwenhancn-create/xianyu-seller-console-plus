@@ -1,6 +1,7 @@
 package com.feijimiao.xianyuassistant.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.feijimiao.xianyuassistant.entity.XianyuAccount;
 import com.feijimiao.xianyuassistant.entity.XianyuCookie;
 import com.feijimiao.xianyuassistant.exception.CaptchaRequiredException;
 import com.feijimiao.xianyuassistant.mapper.XianyuCookieMapper;
@@ -19,6 +20,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class TokenRefreshServiceCaptchaTest {
@@ -57,5 +59,28 @@ class TokenRefreshServiceCaptchaTest {
         }
 
         verify(cookieRefreshService, times(1)).checkLoginStatus(accountId);
+    }
+
+    @Test
+    void keepAliveSkipsAccountWhoseCookieIsAlreadyExpired() {
+        Long accountId = 4L;
+        TokenRefreshServiceImpl service = new TokenRefreshServiceImpl();
+        XianyuCookieMapper cookieMapper = mock(XianyuCookieMapper.class);
+        CookieRefreshService cookieRefreshService = mock(CookieRefreshService.class);
+        ReflectionTestUtils.setField(service, "cookieMapper", cookieMapper);
+        ReflectionTestUtils.setField(service, "cookieRefreshService", cookieRefreshService);
+        XianyuCookie expired = new XianyuCookie();
+        expired.setCookieStatus(2);
+        when(cookieMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(expired);
+        XianyuAccount account = new XianyuAccount();
+        account.setId(accountId);
+        account.setStatus(1);
+
+        ReflectionTestUtils.invokeMethod(service, "keepAliveSingleAccount", account,
+                new java.util.concurrent.atomic.AtomicInteger(),
+                new java.util.concurrent.atomic.AtomicInteger(),
+                new java.util.concurrent.atomic.AtomicInteger());
+
+        verifyNoInteractions(cookieRefreshService);
     }
 }

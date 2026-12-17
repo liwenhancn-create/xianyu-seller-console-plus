@@ -99,3 +99,23 @@ export function throttle<T extends (...args: never[]) => unknown>(
     }
   }
 }
+
+/**
+ * 闲鱼 CDN（alicdn 等）返回的图片地址多为 http://，在 3.5.29 收紧 CSP（img-src 仅 https/data/blob）
+ * 后会被浏览器拦截，商品图全部不显示。这里把已知阿里 CDN 的 http 图片升级为 https（实测内容一致）。
+ */
+export function normalizeImageUrl(url?: string | null): string {
+  if (!url) return ''
+  const trimmed = url.trim()
+  if (!trimmed.startsWith('http://')) return trimmed
+  try {
+    const host = new URL(trimmed).hostname.toLowerCase()
+    const isAliCdn = host === 'alicdn.com'
+      || host.endsWith('.alicdn.com')
+      || host.endsWith('.taobaocdn.com')
+      || host.endsWith('.tbcdn.cn')
+    return isAliCdn ? `https://${trimmed.slice('http://'.length)}` : trimmed
+  } catch {
+    return trimmed
+  }
+}

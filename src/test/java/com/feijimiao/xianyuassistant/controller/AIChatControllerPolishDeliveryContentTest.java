@@ -62,7 +62,7 @@ class AIChatControllerPolishDeliveryContentTest {
         ResultObject<AIChatController.PolishDeliveryContentRespDTO> blank =
                 controller.polishDeliveryContent(request("   "));
         ResultObject<AIChatController.PolishDeliveryContentRespDTO> overlong =
-                controller.polishDeliveryContent(request("a".repeat(201)));
+                controller.polishDeliveryContent(request("a".repeat(221)));
 
         assertThat(blank.getCode()).isEqualTo(404);
         assertThat(overlong.getCode()).isEqualTo(404);
@@ -204,7 +204,7 @@ class AIChatControllerPolishDeliveryContentTest {
         when(dynamicAIChatClientManager.isAvailable()).thenReturn(true);
         when(aiService.polishDeliveryContent(anyString()))
                 .thenReturn(" ")
-                .thenReturn("a".repeat(201));
+                .thenReturn("a".repeat(221));
 
         ResultObject<AIChatController.PolishDeliveryContentRespDTO> empty =
                 controller.polishDeliveryContent(request("请查收"));
@@ -213,7 +213,7 @@ class AIChatControllerPolishDeliveryContentTest {
 
         assertThat(empty.getCode()).isEqualTo(500);
         assertThat(overlong.getCode()).isEqualTo(500);
-        assertThat(overlong.getMsg()).contains("超过200字");
+        assertThat(overlong.getMsg()).contains("超过220字");
     }
 
     @Test
@@ -239,11 +239,11 @@ class AIChatControllerPolishDeliveryContentTest {
         ResultObject<AIChatController.PolishDeliveryContentRespDTO> result =
                 controller.polishDeliveryContent(request("请查收"));
         assertThat(result.getCode()).isEqualTo(500);
-        assertThat(result.getMsg()).contains("超过200字");
+        assertThat(result.getMsg()).contains("超过220字");
     }
 
     /**
-     * 模型输出长度不受输入约束（输入上限 200 字，输出没有）。旧实现先拿未定长输出跑
+     * 模型输出长度不受输入约束（输入上限 220 字，输出没有）。旧实现先拿未定长输出跑
      * 字符类正则，纯字母串上会平方级回溯（CodeQL java/polynomial-redos）。当前实现使用
      * 无回溯扫描器，且长度闸门在令牌还原/敏感片段扫描之前，超长输出必须立即被拒绝。
      */
@@ -260,7 +260,7 @@ class AIChatControllerPolishDeliveryContentTest {
         long elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000;
 
         assertThat(result.getCode()).isEqualTo(500);
-        assertThat(result.getMsg()).contains("超过200字");
+        assertThat(result.getMsg()).contains("超过220字");
         assertThat(elapsedMillis)
                 .as("超长输出必须在令牌还原和敏感片段扫描之前被长度闸门拦下")
                 .isLessThan(2000);

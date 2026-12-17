@@ -657,7 +657,7 @@ class AutoDeliveryServiceImplTest {
             DeliveryContext context = invocation.getArgument(1);
             context.setReservation(com.feijimiao.xianyuassistant.service.delivery.DeliveryReservation
                     .rollbackWith(rollbackCount::incrementAndGet));
-            return "x".repeat(100);
+            return "x".repeat(111);
         }).when(deliveryStrategyResolver).resolve(eq(2), any(DeliveryContext.class));
 
         service.executeDelivery(RECORD_ID, ACCOUNT_ID, GOODS_ID, SID, ORDER_ID, "buyer", false);
@@ -665,8 +665,8 @@ class AutoDeliveryServiceImplTest {
         assertThat(rollbackCount).hasValue(2);
         verify(orderService, never()).consignDummyDelivery(anyLong(), any(), any(), any());
         verify(orderMapper).updateStateContentAndFailReason(
-                RECORD_ID, -1, "x".repeat(100) + "\n" + "x".repeat(100),
-                "虚拟发货内容超过200字");
+                RECORD_ID, -1, "x".repeat(111) + "\n" + "x".repeat(111),
+                "虚拟发货内容超过220字");
         verify(orderMapper, never()).updateStateContentAndFailReason(
                 eq(RECORD_ID), eq(1), any(), any());
     }

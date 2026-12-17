@@ -62,7 +62,7 @@ app:
     # 社区/自改分支默认关闭，避免把上游版本误当成可直升包；需要时显式设 true。
     enabled: ${XIANYU_ASSISTANT_UPDATE_CHECK_ENABLED:false}
     api-url: "${XIANYU_ASSISTANT_UPDATE_API_URL:}"
-    github-repository: "${XIANYU_ASSISTANT_UPDATE_GITHUB_REPOSITORY:yuchen0x1/Xianyu-Assistant}"
+    github-repository: "${XIANYU_ASSISTANT_UPDATE_GITHUB_REPOSITORY:liwenhancn-create/xianyu-seller-console-plus}"
     # 兼容旧版 Gitee 配置读取，但新默认不再指向 Gitee。
     gitee-repository: "${XIANYU_ASSISTANT_UPDATE_GITEE_REPOSITORY:}"
     # 在线检查结果短缓存，避免每次打开更新提示都访问公网；设为 0 可关闭缓存。

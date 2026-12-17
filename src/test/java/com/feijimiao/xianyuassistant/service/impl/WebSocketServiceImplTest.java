@@ -234,6 +234,40 @@ class WebSocketServiceImplTest {
     }
 
     @Test
+    void scheduleReconnectStopsAutomaticallyWhenCookieIsExpired() {
+        Long accountId = 7L;
+        XianyuAccount account = new XianyuAccount();
+        account.setWebsocketEnabled(1);
+        when(xianyuAccountMapper.selectById(accountId)).thenReturn(account);
+        XianyuCookie expired = new XianyuCookie();
+        expired.setCookieStatus(2);
+        when(xianyuCookieMapper.selectOne(any())).thenReturn(expired);
+
+        ReflectionTestUtils.invokeMethod(service, "scheduleReconnect", accountId, 10, false);
+
+        assertTrue(futureMap("reconnectTasks").isEmpty());
+        assertTrue(reconnectAttemptMap().isEmpty());
+        assertNull(longMap("nextReconnectAt").get(accountId));
+        verifyNoInteractions(cookieRefreshService);
+    }
+
+    @Test
+    void scheduleReconnectStillRunsWhenCookieIsValid() {
+        Long accountId = 7L;
+        XianyuAccount account = new XianyuAccount();
+        account.setWebsocketEnabled(1);
+        when(xianyuAccountMapper.selectById(accountId)).thenReturn(account);
+        XianyuCookie valid = new XianyuCookie();
+        valid.setCookieStatus(1);
+        when(xianyuCookieMapper.selectOne(any())).thenReturn(valid);
+
+        ReflectionTestUtils.invokeMethod(service, "scheduleReconnect", accountId, 0, false);
+
+        assertFalse(futureMap("reconnectTasks").isEmpty());
+        service.cleanup();
+    }
+
+    @Test
     void websocketTokenRefreshHasOnlyTheConnectionLifecycleScheduler() throws Exception {
         java.lang.reflect.Method legacyScheduler = TokenRefreshServiceImpl.class
                 .getDeclaredMethod("scheduledRefreshWebSocketToken");

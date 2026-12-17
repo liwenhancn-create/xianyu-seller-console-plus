@@ -120,7 +120,7 @@ Token 接口失败时，上游日志只有：
 ## 7. 本分支追加修复与测试
 
 - **备份预检缺失字段确定性排序**：`DataBackupServiceImpl.resolveModulesToImport()` 先收集全部缺失必需字段，排序后一次性写入报错；`findMissingListKeys()` 返回的缺失列表同样排序，避免 `Set.of(...)` 随机遍历顺序导致预检界面/报错抖动。修复了上游 `DataBackupPreflightTest.reportsMissingRequiredFieldsAsError` 因顺序随机而失败的问题。
-- **ReDoS 回归守卫**：`AIChatControllerPolishDeliveryContentTest.rejectsPathologicallyLongModelOutputBeforeAnyFragmentScanning` 使用 12 万字符纯字母模型输出，断言 2 秒内返回「超过200字」，防止未来重构把长度检查移回扫描之后。
+- **ReDoS 回归守卫**：`AIChatControllerPolishDeliveryContentTest.rejectsPathologicallyLongModelOutputBeforeAnyFragmentScanning` 使用 12 万字符纯字母模型输出，断言 2 秒内返回「超过220字」，防止未来重构把长度检查移回扫描之后。
 
 ## 8. 选中账号跨页面记忆
 
@@ -134,3 +134,17 @@ Token 接口失败时，上游日志只有：
 - 后端：全量单元测试见 Release 说明（本轮按新增/安全/回归用例先跑 74 项全部通过，随后执行全量 `mvnw package`）。
 - 前端：`npm test` 11 个测试文件 50 项通过；`npm run build` 通过（Vue 3 + Vite）。
 - 前端构建在受限环境中若因 Vite `emptyOutDir` 一次删除超过 50 个旧构建产物被拦截，可先删除 `src/main/resources/static/assets`（未跟踪的构建产物）再执行 `npm run build`。
+
+## 9. 2026-12-17 本机增强：220 字上限、账号失效熔断、告警去重
+
+- **自动发货内容上限 200 → 220 字**：前端输入框/计数/保存校验、后端配置 DTO `@Size(max=220)`、虚拟发货兜底常量（`OrderServiceImpl`、`AutoDeliveryServiceImpl`）、AI 润色入参与出参上限（`AIChatController`、`AIServiceImpl` 提示词）同步改为 220。WS 在线时正常发货走聊天消息通道，不受虚拟发货 `tradeText` 的 200 字限制；仅断线兜底的虚拟发货 API 在 201–220 字时由平台实际校验决定是否接受，失败会按原逻辑标记失败并释放卡密预占/发告警。
+- **Cookie 失效熔断**：`TokenRefreshServiceImpl` 定期保活前检查最新 Cookie 状态，已标记过期(2)/失效(3) 的账号直接跳过 hasLogin 与浏览器兜底，不再每轮空转；`WebSocketServiceImpl.scheduleReconnectLocked` 对非手动重连同样校验，Cookie 非有效状态时停止自动重连，等待用户重新扫码（扫码成功会把状态恢复为 1）。
+- **账号告警邮件冷却**：`EmailNotifyServiceImpl` 对同一账号的「WebSocket 掉线 / Cookie 过期 / 风控验证」三类邮件增加 6 小时冷却，发送失败时释放冷却允许重试；避免单个失效账号一天发送数十封重复提醒（实测账号 1 单日 36 封）。
+- **更新检查默认仓库**改为本分支 `liwenhancn-create/xianyu-seller-console-plus`（更新检查默认仍关闭）。
+- 测试：新增 `EmailNotifyCooldownTest`、`WebSocketServiceImplTest.scheduleReconnectStopsAutomaticallyWhenCookieIsExpired/StillRunsWhenCookieIsValid`、`TokenRefreshServiceCaptchaTest.keepAliveSkipsAccountWhoseCookieIsAlreadyExpired`；字数边界测试同步至 221 拒绝 / 220 通过。
+
+## 10. 修复 3.5.29 CSP 导致商品图/账号头像全部不显示
+
+- **根因**：上游安全头 `dd61bbd` 把 CSP 收紧为 `img-src 'self' data: blob: https:`，而闲鱼返回的商品封面 `cover_pic`、详情图 `info_pic`、账号头像 `avatar_url` 均为 `http://img.alicdn.com/...`，被浏览器直接拦截（页面显示裂图/白图）。
+- **修复**：`SecurityHeadersFilter` 的 `img-src` 补回 `http:` 兜底；前端新增 `normalizeImageUrl()`，在 `getGoodsList` / `getGoodsDetail` / `getAccountList` 把阿里 CDN（alicdn/taobaocdn/tbcdn）的 http 图片自动升级为 https（实测返回同一图片 200）。
+- 测试：`SecurityHeadersFilterTest` 更新断言；前端 50 项测试通过、`npm run build` 通过。

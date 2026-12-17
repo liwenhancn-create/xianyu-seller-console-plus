@@ -395,8 +395,8 @@ export function useAutoDelivery() {
       showInfo('请先输入发货内容')
       return
     }
-    if (sourceContent.length > 200) {
-      showError('发货内容不能超过200字')
+    if (sourceContent.length > 220) {
+      showError('发货内容不能超过220字')
       return
     }
     if (polishingDeliveryContent.value) return
@@ -440,7 +440,7 @@ export function useAutoDelivery() {
       }
 
       const polishedContent = result.data.content.trim()
-      if (!polishedContent || polishedContent.length > 200) {
+      if (!polishedContent || polishedContent.length > 220) {
         throw new Error('AI 润色结果无效，已保留原文')
       }
       if (polishedContent === sourceContent) {

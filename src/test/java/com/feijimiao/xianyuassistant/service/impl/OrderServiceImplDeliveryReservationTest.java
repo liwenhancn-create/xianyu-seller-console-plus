@@ -248,19 +248,19 @@ class OrderServiceImplDeliveryReservationTest {
     }
 
     @Test
-    void consignRejectsTradeTextLongerThanTwoHundredCharacters() {
+    void consignRejectsTradeTextLongerThan220Characters() {
         when(accountService.getCookieByAccountId(20L)).thenReturn("cookie");
 
-        ApiDeliveryResult result = service.consignDummyDelivery(20L, "order-1", "x".repeat(201), List.of());
+        ApiDeliveryResult result = service.consignDummyDelivery(20L, "order-1", "x".repeat(221), List.of());
 
         assertThat(result).isEqualTo(ApiDeliveryResult.FAILED);
         verify(apiCallUtils, never()).callApi(any(), any(), anyMap(), any(), anyMap());
     }
 
     @Test
-    void consignAcceptsExactlyTwoHundredCharactersWithoutTruncation() {
+    void consignAcceptsExactly220CharactersWithoutTruncation() {
         ArgumentCaptor<Map<String, Object>> dataCaptor = ArgumentCaptor.forClass(Map.class);
-        String tradeText = "x".repeat(200);
+        String tradeText = "x".repeat(220);
         when(accountService.getCookieByAccountId(20L)).thenReturn("cookie");
         when(apiCallUtils.callApi(
                 eq(20L),
@@ -323,7 +323,7 @@ class OrderServiceImplDeliveryReservationTest {
         doAnswer(invocation -> {
             DeliveryContext context = invocation.getArgument(1);
             context.setReservation(DeliveryReservation.rollbackWith(rollbackCount::incrementAndGet));
-            return "x".repeat(100);
+            return "x".repeat(111);
         }).when(resolver).resolve(eq(2), any(DeliveryContext.class));
 
         ApiDeliveryResult result = service.consignDummyDeliveryWithConfig(20L, "goods-1", "order-1");

@@ -35,7 +35,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class OrderServiceImpl implements OrderService {
 
-    private static final int MAX_TRADE_TEXT_LENGTH = 200;
+    private static final int MAX_TRADE_TEXT_LENGTH = 220;
     
     @Autowired
     private AccountService accountService;

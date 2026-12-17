@@ -51,7 +51,7 @@ import java.util.concurrent.Executor;
 @Service
 public class AutoDeliveryServiceImpl implements AutoDeliveryService {
 
-    private static final int MAX_VIRTUAL_TRADE_TEXT_LENGTH = 200;
+    private static final int MAX_VIRTUAL_TRADE_TEXT_LENGTH = 220;
 
     /** 连续发货失败告警阈值（次数） */
     private static final int DELIVERY_FAILURE_ALERT_THRESHOLD = 3;
@@ -652,7 +652,7 @@ public class AutoDeliveryServiceImpl implements AutoDeliveryService {
                 String content = joinContents(contents);
                 if (content.length() > MAX_VIRTUAL_TRADE_TEXT_LENGTH) {
                     rollbackReservations(reservations);
-                    String failMsg = "虚拟发货内容超过200字";
+                    String failMsg = "虚拟发货内容超过" + MAX_VIRTUAL_TRADE_TEXT_LENGTH + "字";
                     log.error("【账号{}】{}，拒绝调用API: orderId={}, length={}",
                             accountId, failMsg, orderId, content.length());
                     updateRecordState(recordId, DeliveryOrderState.FAILED, content, failMsg);

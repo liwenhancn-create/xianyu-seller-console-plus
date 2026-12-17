@@ -1,4 +1,15 @@
 import { request } from '@/utils/request';
+import { normalizeImageUrl } from '@/utils';
+
+/** 把闲鱼 http 图片地址归一化为 https，避免被 CSP 的 img-src 拦截 */
+function normalizeGoodsImages<T extends { coverPic?: string; infoPic?: string }>(item: T): T {
+  if (!item) return item;
+  if (item.coverPic) item.coverPic = normalizeImageUrl(item.coverPic);
+  if (item.infoPic) {
+    item.infoPic = item.infoPic.replace(/http:\/\/[^"\s,\]]+/g, (raw) => normalizeImageUrl(raw));
+  }
+  return item;
+}
 
 // 商品信息
 export interface GoodsItem {
@@ -85,18 +96,20 @@ export interface SyncProgressResponse {
 }
 
 // 获取商品列表
-export function getGoodsList(data: {
+export async function getGoodsList(data: {
   xianyuAccountId: number;
   onlyOnSale?: boolean;
   status?: number;
   pageNum?: number;
   pageSize?: number;
 }) {
-  return request<GoodsListResponse>({
+  const res = await request<GoodsListResponse>({
     url: '/items/list',
     method: 'POST',
     data
   });
+  res.data?.itemsWithConfig?.forEach((entry) => normalizeGoodsImages(entry.item));
+  return res;
 }
 
 // 刷新商品数据
@@ -109,12 +122,14 @@ export function refreshGoods(xianyuAccountId: number) {
 }
 
 // 获取商品详情
-export function getGoodsDetail(xyGoodId: string) {
-  return request<GoodsDetailResponse>({
+export async function getGoodsDetail(xyGoodId: string) {
+  const res = await request<GoodsDetailResponse>({
     url: '/items/detail',
     method: 'POST',
     data: { xyGoodId }
   });
+  if (res.data?.itemWithConfig?.item) normalizeGoodsImages(res.data.itemWithConfig.item);
+  return res;
 }
 
 // 更新自动发货状态

@@ -35,7 +35,7 @@ class SecurityHeadersFilterTest {
     @Test
     void allowsRemoteProductImagesAndInlineComponentStyles() {
         assertThat(SecurityHeadersFilter.CONTENT_SECURITY_POLICY)
-                .contains("img-src 'self' data: blob: https:")
+                .contains("img-src 'self' data: blob: https: http:")
                 .contains("style-src 'self' 'unsafe-inline'")
                 .contains("connect-src 'self'");
     }

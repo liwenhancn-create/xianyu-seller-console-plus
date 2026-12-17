@@ -44,7 +44,7 @@ import java.util.regex.Pattern;
 @RequestMapping("/ai")
 @RequirePermission("settings:read")
 public class AIChatController {
-    private static final int MAX_DELIVERY_CONTENT_LENGTH = 200;
+    private static final int MAX_DELIVERY_CONTENT_LENGTH = 220;
     private static final String PROTECTED_DELIVERY_TOKEN_PREFIX = "__XY_DELIVERY_LITERAL_";
     private static final Pattern PROTECTED_DELIVERY_TOKEN = Pattern.compile(
             Pattern.quote(PROTECTED_DELIVERY_TOKEN_PREFIX) + "([0-9]++)__");
@@ -199,7 +199,7 @@ public class AIChatController {
 
         String originalContent = req.getContent().strip();
         if (originalContent.length() > MAX_DELIVERY_CONTENT_LENGTH) {
-            return ResultObject.validateFailed("发货内容不能超过200字");
+            return ResultObject.validateFailed("发货内容不能超过220字");
         }
         if (!dynamicAIChatClientManager.isAvailable()) {
             return ResultObject.failed(1001, "请先在系统设置中配置可用的 AI 服务");
@@ -223,7 +223,7 @@ public class AIChatController {
         // A valid <=200-character result can grow only by the literal-token replacement overhead.
         // Bound model output before token or sensitive-fragment scanning.
         if (polished.length() > MAX_DELIVERY_CONTENT_LENGTH + protectedContent.maskedContent().length()) {
-            return ResultObject.failed("AI 润色结果超过200字，已保留原文");
+            return ResultObject.failed("AI 润色结果超过220字，已保留原文");
         }
         String restored = restoreDeliveryContent(polished.strip(), protectedContent);
         if (restored == null) {
@@ -236,7 +236,7 @@ public class AIChatController {
             return ResultObject.failed("AI 润色结果为空，已保留原文");
         }
         if (restored.length() > MAX_DELIVERY_CONTENT_LENGTH) {
-            return ResultObject.failed("AI 润色结果超过200字，已保留原文");
+            return ResultObject.failed("AI 润色结果超过220字，已保留原文");
         }
 
         PolishDeliveryContentRespDTO resp = new PolishDeliveryContentRespDTO();

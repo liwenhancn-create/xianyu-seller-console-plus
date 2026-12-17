@@ -1,13 +1,18 @@
 import { request } from '@/utils/request'
+import { normalizeImageUrl } from '@/utils'
 import type { Account } from '@/types'
 
 // 获取账号列表
-export function getAccountList() {
-  return request<{ accounts: Account[]; total?: number }>({
+export async function getAccountList() {
+  const res = await request<{ accounts: Account[]; total?: number }>({
     url: '/account/list',
     method: 'POST',
     data: {}
   })
+  res.data?.accounts?.forEach((account) => {
+    if (account.avatarUrl) account.avatarUrl = normalizeImageUrl(account.avatarUrl)
+  })
+  return res
 }
 
 // 添加账号

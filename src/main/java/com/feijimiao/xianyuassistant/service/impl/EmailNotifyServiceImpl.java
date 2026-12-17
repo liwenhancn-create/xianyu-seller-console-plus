@@ -15,8 +15,10 @@ import org.springframework.stereotype.Service;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Service
@@ -31,6 +33,50 @@ public class EmailNotifyServiceImpl implements EmailNotifyService {
     private static final String KEY_WS_DISCONNECT_NOTIFY_ENABLED = "email_notify_ws_disconnect_enabled";
     private static final String KEY_COOKIE_EXPIRE_NOTIFY_ENABLED = "email_notify_cookie_expire_enabled";
     private static final String KEY_CAPTCHA_NOTIFY_ENABLED = "email_notify_captcha_enabled";
+
+    /** 同一账号同一类告警的邮件冷却时长，避免账号长期失效时反复发信（如每天 36 封）。 */
+    static final long ACCOUNT_ALERT_COOLDOWN_MS = 6 * 60 * 60 * 1000L;
+
+    /** 告警冷却记录：key 为 "类型:账号ID"，value 为上次发送时间戳。 */
+    private final Map<String, Long> lastAlertSentTimes = new ConcurrentHashMap<>();
+
+    private static final String ALERT_WS_DISCONNECT = "ws_disconnect";
+    private static final String ALERT_COOKIE_EXPIRE = "cookie_expire";
+    private static final String ALERT_CAPTCHA = "captcha";
+
+    /**
+     * 进入告警冷却：同一账号同一类告警在冷却期内只允许发送一次。
+     * 返回 true 表示本次允许发送并已记录时间，false 表示应跳过。
+     */
+    boolean enterAlertCooldown(Long accountId, String alertType) {
+        if (accountId == null) {
+            return true;
+        }
+        String key = alertType + ":" + accountId;
+        long now = System.currentTimeMillis();
+        boolean[] allowed = {false};
+        lastAlertSentTimes.compute(key, (k, last) -> {
+            if (last == null || now - last >= ACCOUNT_ALERT_COOLDOWN_MS) {
+                allowed[0] = true;
+                return now;
+            }
+            return last;
+        });
+        if (!allowed[0]) {
+            Long last = lastAlertSentTimes.get(key);
+            long remainingMinutes = last == null ? 0
+                    : Math.max(1L, (ACCOUNT_ALERT_COOLDOWN_MS - (now - last)) / 60000L);
+            log.info("【账号{}】{}提醒处于冷却期(剩余约{}分钟)，跳过重复发送", accountId, alertType, remainingMinutes);
+        }
+        return allowed[0];
+    }
+
+    /** 发送失败时释放冷却记录，允许下一轮重试。 */
+    void releaseAlertCooldown(Long accountId, String alertType) {
+        if (accountId != null) {
+            lastAlertSentTimes.remove(alertType + ":" + accountId);
+        }
+    }
 
     @Autowired
     private SysSettingService sysSettingService;
@@ -48,6 +94,9 @@ public class EmailNotifyServiceImpl implements EmailNotifyService {
         }
         if (!isWsDisconnectNotifyEnabled()) {
             log.debug("WebSocket断开连接邮件通知未启用，跳过");
+            return;
+        }
+        if (!enterAlertCooldown(accountId, ALERT_WS_DISCONNECT)) {
             return;
         }
 
@@ -77,6 +126,7 @@ public class EmailNotifyServiceImpl implements EmailNotifyService {
                     NotifyMessage.NotifyLevel.ERROR
             ));
         } catch (Exception e) {
+            releaseAlertCooldown(accountId, ALERT_WS_DISCONNECT);
             log.error("WebSocket断开连接通知邮件发送失败: accountId={}", accountId, e);
         }
     }
@@ -96,6 +146,9 @@ public class EmailNotifyServiceImpl implements EmailNotifyService {
         }
         if (!isCookieExpireNotifyEnabled()) {
             log.debug("Cookie过期邮件通知未启用，跳过");
+            return;
+        }
+        if (!enterAlertCooldown(accountId, ALERT_COOKIE_EXPIRE)) {
             return;
         }
 
@@ -125,6 +178,7 @@ public class EmailNotifyServiceImpl implements EmailNotifyService {
                     NotifyMessage.NotifyLevel.WARNING
             ));
         } catch (Exception e) {
+            releaseAlertCooldown(accountId, ALERT_COOKIE_EXPIRE);
             log.error("Cookie过期通知邮件发送失败: accountId={}", accountId, e);
         }
     }
@@ -486,6 +540,9 @@ public class EmailNotifyServiceImpl implements EmailNotifyService {
             log.debug("滑块验证邮件通知未启用，跳过风控验证通知");
             return CompletableFuture.completedFuture(false);
         }
+        if (!enterAlertCooldown(accountId, ALERT_CAPTCHA)) {
+            return CompletableFuture.completedFuture(false);
+        }
 
         try {
             JavaMailSenderImpl mailSender = buildMailSender();
@@ -514,6 +571,7 @@ public class EmailNotifyServiceImpl implements EmailNotifyService {
             ));
             return CompletableFuture.completedFuture(true);
         } catch (Exception e) {
+            releaseAlertCooldown(accountId, ALERT_CAPTCHA);
             log.error("风控验证通知邮件发送失败: accountId={}", accountId, e);
             return CompletableFuture.completedFuture(false);
         }

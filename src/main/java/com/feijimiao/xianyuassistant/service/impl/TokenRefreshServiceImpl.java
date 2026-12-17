@@ -543,6 +543,20 @@ public class TokenRefreshServiceImpl implements TokenRefreshService {
                                         AtomicInteger failCount) {
         Long accountId = account.getId();
         try {
+            // 熔断：Cookie 已被确认过期/失效（状态非 1）时不再自动保活或浏览器兜底，
+            // 避免账号 1 这类失效 Cookie 每轮都重试、反复触发过期提醒；重新扫码后状态会恢复为 1。
+            XianyuCookie latestCookie = cookieMapper.selectOne(
+                    new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<XianyuCookie>()
+                            .eq(XianyuCookie::getXianyuAccountId, accountId)
+                            .orderByDesc(XianyuCookie::getCreatedTime)
+                            .last("LIMIT 1"));
+            if (latestCookie != null && latestCookie.getCookieStatus() != null
+                    && !Integer.valueOf(1).equals(latestCookie.getCookieStatus())) {
+                log.debug("【账号{}】Cookie状态为{}（已过期/失效），跳过本轮自动保活，等待重新扫码",
+                        accountId, latestCookie.getCookieStatus());
+                return;
+            }
+
             // 第1步：通过hasLogin保持Cookie活跃
             boolean loginOk = cookieRefreshService.checkLoginStatus(accountId);
 

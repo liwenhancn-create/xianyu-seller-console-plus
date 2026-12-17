@@ -1604,6 +1604,13 @@ public class WebSocketServiceImpl implements WebSocketService {
             delaySeconds = Math.max(delaySeconds, cooldownSeconds);
             log.info("账号{}处于认证失败冷却，重连任务将延后约{}秒", accountId, cooldownSeconds);
         }
+        // 熔断：Cookie 已被确认过期/失效时停止自动重连，等待重新扫码（重新扫码会把状态恢复为 1）。
+        if (!isManualRestart && !isCookieAutoConnectUsable(accountId)) {
+            reconnectAttemptCounts.remove(accountId);
+            nextReconnectAt.remove(accountId);
+            log.warn("【账号{}】Cookie已过期或失效，停止自动重连，等待重新扫码", accountId);
+            return;
+        }
         // 取消已有的重连任务（防止重复）
         Future<?> existingTask = reconnectTasks.get(accountId);
         if (existingTask != null && !existingTask.isDone()) {
@@ -1840,6 +1847,28 @@ public class WebSocketServiceImpl implements WebSocketService {
             log.warn("检查WebSocket自动连接开关失败: accountId={}, errorType={}",
                     accountId, e.getClass().getSimpleName());
             return false;
+        }
+    }
+
+    /**
+     * Cookie 是否仍允许自动重连：已被标记为过期(2)/失效(3)时返回 false。
+     * 读取失败或无 Cookie 记录时返回 true，把判断交回给原有连接流程。
+     */
+    private boolean isCookieAutoConnectUsable(Long accountId) {
+        try {
+            XianyuCookie cookie = xianyuCookieMapper.selectOne(
+                    new LambdaQueryWrapper<XianyuCookie>()
+                            .eq(XianyuCookie::getXianyuAccountId, accountId)
+                            .orderByDesc(XianyuCookie::getCreatedTime)
+                            .last("LIMIT 1"));
+            if (cookie == null || cookie.getCookieStatus() == null) {
+                return true;
+            }
+            return Integer.valueOf(1).equals(cookie.getCookieStatus());
+        } catch (Exception e) {
+            log.warn("检查Cookie状态失败，按可重连处理: accountId={}, errorType={}",
+                    accountId, e.getClass().getSimpleName());
+            return true;
         }
     }
 

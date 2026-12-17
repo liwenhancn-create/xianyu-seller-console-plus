@@ -30,7 +30,9 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
             "default-src 'self'",
             "script-src 'self'",
             "style-src 'self' 'unsafe-inline'",
-            "img-src 'self' data: blob: https:",
+            // 闲鱼商品图来自 img.alicdn.com 且历史数据为 http://，仅放行 https 会让全部商品图被拦截。
+            // 前端会把阿里 CDN 的 http 图片升级为 https，这里同时保留 http: 兜底其它用户图片地址。
+            "img-src 'self' data: blob: https: http:",
             "font-src 'self' data:",
             "connect-src 'self'",
             "object-src 'none'",
