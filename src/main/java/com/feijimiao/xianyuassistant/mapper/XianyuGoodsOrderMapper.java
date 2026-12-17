@@ -18,6 +18,12 @@ public interface XianyuGoodsOrderMapper {
     
     @Select("SELECT * FROM xianyu_goods_order WHERE xianyu_account_id = #{accountId} ORDER BY create_time DESC")
     List<XianyuGoodsOrder> selectByAccountId(@Param("accountId") Long accountId);
+
+    /**
+     * 按创建时间区间查询订单（左闭右开，参数格式 yyyy-MM-dd HH:mm:ss），用于每日经营日报统计。
+     */
+    @Select("SELECT * FROM xianyu_goods_order WHERE create_time >= #{start} AND create_time < #{end}")
+    List<XianyuGoodsOrder> selectByCreateTimeRange(@Param("start") String start, @Param("end") String end);
     
     @Delete("DELETE FROM xianyu_goods_order WHERE xianyu_account_id = #{accountId}")
     int deleteByAccountId(@Param("accountId") Long accountId);

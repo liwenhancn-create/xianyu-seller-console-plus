@@ -124,4 +124,10 @@ public interface XianyuGoodsAutoReplyRecordMapper {
      */
     @Select("<script>SELECT matched_keyword AS keyword, COUNT(*) AS hitCount, SUM(CASE WHEN state = 1 THEN 1 ELSE 0 END) AS successCount, SUM(CASE WHEN state = -1 THEN 1 ELSE 0 END) AS failCount, SUM(CASE WHEN state = 0 THEN 1 ELSE 0 END) AS pendingCount, COUNT(DISTINCT buyer_user_id) AS buyerCount FROM xianyu_goods_auto_reply_record WHERE date(create_time) = #{date} <choose><when test='scope.accountIds == null'></when><when test='scope.accountIds.isEmpty()'>AND 1 = 0</when><otherwise>AND xianyu_account_id IN <foreach collection='scope.accountIds' item='accountId' open='(' separator=',' close=')'>#{accountId}</foreach></otherwise></choose> AND matched_keyword IS NOT NULL AND matched_keyword != '' GROUP BY matched_keyword ORDER BY hitCount DESC LIMIT #{limit}</script>")
     List<java.util.Map<String, Object>> selectKeywordRankByDateScoped(@Param("date") String date, @Param("limit") int limit, @Param("scope") com.feijimiao.xianyuassistant.service.DataPanelAccountScope scope);
+
+    /**
+     * 按创建时间区间查询自动回复记录（左闭右开，参数格式 yyyy-MM-dd HH:mm:ss），用于每日经营日报统计。
+     */
+    @Select("SELECT * FROM xianyu_goods_auto_reply_record WHERE create_time >= #{start} AND create_time < #{end}")
+    List<XianyuGoodsAutoReplyRecord> selectByCreateTimeRange(@Param("start") String start, @Param("end") String end);
 }

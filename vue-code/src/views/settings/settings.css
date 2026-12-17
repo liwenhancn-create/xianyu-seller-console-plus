@@ -2045,3 +2045,16 @@
 [data-theme="dark"] .about-card {
   background: rgba(255, 255, 255, 0.04);
 }
+
+.about-plus-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  border-radius: 999px;
+  background: var(--gradient-brand);
+}

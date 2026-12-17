@@ -92,4 +92,16 @@ public interface EmailNotifyService {
 
     /** 是否启用滑块/风控验证邮件通知。 */
     boolean isCaptchaNotifyEnabled();
+
+    /** 是否启用每日经营日报邮件（未配置时默认开启）。 */
+    boolean isDailyReportEnabled();
+
+    /**
+     * 发送每日经营日报邮件（同步，返回结果）。
+     *
+     * @param subject 邮件主题
+     * @param htmlContent HTML 正文
+     * @return 成功返回 null，失败返回错误信息
+     */
+    String sendDailyReportEmail(String subject, String htmlContent);
 }

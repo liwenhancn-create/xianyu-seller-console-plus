@@ -3,7 +3,7 @@ import { ref, onMounted, markRaw } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCurrentUser, changePassword } from '@/api/system'
 import { logout } from '@/api/auth'
-import { getSetting, saveSetting, testEmail, testNotifyChannel } from '@/api/setting'
+import { getSetting, saveSetting, testEmail, testDailyReport, testNotifyChannel } from '@/api/setting'
 import { chatTestWithAI, consumeAIStream, getAIStatus, listModels, type AIModelItem } from '@/api/ai'
 import { getBackupModules, downloadBackupStream, importBackup, preflightBackup, getBackupSchedule, getLogDates, downloadLog, type BackupModule, type BackupScheduleStatus, type BackupPreflightResult } from '@/api/backup'
 import { formatTime } from '@/utils'
@@ -117,6 +117,7 @@ const EMAIL_SMTP_SSL_KEY = 'email_smtp_ssl'
 const EMAIL_WS_DISCONNECT_NOTIFY_KEY = 'email_notify_ws_disconnect_enabled'
 const EMAIL_COOKIE_EXPIRE_NOTIFY_KEY = 'email_notify_cookie_expire_enabled'
 const EMAIL_CAPTCHA_NOTIFY_KEY = 'email_notify_captcha_enabled'
+const DAILY_REPORT_ENABLED_KEY = 'daily_report_enabled'
 
 const emailSmtpHost = ref('')
 const emailSmtpPort = ref('465')
@@ -133,6 +134,8 @@ const emailConfigExpanded = ref(true)
 const wsDisconnectNotifyEnabled = ref(false)
 const cookieExpireNotifyEnabled = ref(false)
 const captchaNotifyEnabled = ref(false)
+const dailyReportEnabled = ref(true)
+const dailyReportSending = ref(false)
 
 // 多渠道通知配置（企业微信/钉钉/Server酱/Bark/Telegram/ntfy）
 const WECOM_WEBHOOK_KEY = 'notify_wecom_webhook'
@@ -646,7 +649,7 @@ function handleResetEmbeddingConfig() {
 
 async function loadEmailConfig() {
   try {
-    const [hostRes, portRes, userRes, passRes, fromRes, sslRes, wsDisconnectRes, cookieExpireRes, captchaRes] = await Promise.all([
+    const [hostRes, portRes, userRes, passRes, fromRes, sslRes, wsDisconnectRes, cookieExpireRes, captchaRes, dailyReportRes] = await Promise.all([
       getSetting({ settingKey: EMAIL_SMTP_HOST_KEY }),
       getSetting({ settingKey: EMAIL_SMTP_PORT_KEY }),
       getSetting({ settingKey: EMAIL_SMTP_USERNAME_KEY }),
@@ -655,7 +658,8 @@ async function loadEmailConfig() {
       getSetting({ settingKey: EMAIL_SMTP_SSL_KEY }),
       getSetting({ settingKey: EMAIL_WS_DISCONNECT_NOTIFY_KEY }),
       getSetting({ settingKey: EMAIL_COOKIE_EXPIRE_NOTIFY_KEY }),
-      getSetting({ settingKey: EMAIL_CAPTCHA_NOTIFY_KEY })
+      getSetting({ settingKey: EMAIL_CAPTCHA_NOTIFY_KEY }),
+      getSetting({ settingKey: DAILY_REPORT_ENABLED_KEY })
     ])
 
     if (hostRes.code === 200 && hostRes.data) emailSmtpHost.value = hostRes.data.settingValue || ''
@@ -679,6 +683,11 @@ async function loadEmailConfig() {
     }
     if (captchaRes.code === 200 && captchaRes.data && captchaRes.data.settingValue) {
       captchaNotifyEnabled.value = captchaRes.data.settingValue === '1' || captchaRes.data.settingValue === 'true'
+    }
+    if (dailyReportRes.code === 200 && dailyReportRes.data && dailyReportRes.data.settingValue !== undefined && dailyReportRes.data.settingValue !== null && dailyReportRes.data.settingValue !== '') {
+      dailyReportEnabled.value = dailyReportRes.data.settingValue === '1' || dailyReportRes.data.settingValue === 'true'
+    } else {
+      dailyReportEnabled.value = true
     }
 
     emailConfigured.value = !!(emailSmtpHost.value && emailSmtpPort.value && emailSmtpUsername.value && (emailPasswordConfigured.value || emailSmtpPassword.value) && emailSmtpFrom.value)
@@ -759,6 +768,39 @@ async function handleSaveCaptchaNotify() {
   } catch (e) {
     console.error('保存通知开关失败:', e)
     toast.error('保存失败')
+  }
+}
+
+async function handleSaveDailyReport() {
+  try {
+    const res = await saveSetting({
+      settingKey: DAILY_REPORT_ENABLED_KEY,
+      settingValue: dailyReportEnabled.value ? '1' : '0',
+      settingDesc: '每日经营日报邮件开关（每天22:00发送当日订单/发货/回复/账号汇总；1启用，0关闭）'
+    })
+    if (res.code === 200) {
+      toast.success(`每日经营日报已${dailyReportEnabled.value ? '开启' : '关闭'}`)
+    }
+  } catch (e) {
+    console.error('保存日报开关失败:', e)
+    toast.error('保存失败')
+  }
+}
+
+async function handleSendDailyReport() {
+  dailyReportSending.value = true
+  try {
+    const res = await testDailyReport()
+    if (res.code === 200) {
+      toast.success('今日经营日报已发送，请检查邮箱')
+    } else {
+      toast.error(res.msg || '日报发送失败')
+    }
+  } catch (e) {
+    console.error('发送日报失败:', e)
+    toast.error('日报发送失败')
+  } finally {
+    dailyReportSending.value = false
   }
 }
 
@@ -2154,9 +2196,34 @@ function handleBackupMenuEnter() {
                   </label>
                 </td>
               </tr>
+              <tr class="settings__notify-tr">
+                <td class="settings__notify-td">每日经营日报</td>
+                <td class="settings__notify-td settings__notify-td--desc">每天 22:00 汇总当日订单、自动发货、自动回复与账号状态发送到邮箱</td>
+                <td class="settings__notify-td">
+                  <label class="settings__switch">
+                    <input
+                      type="checkbox"
+                      v-model="dailyReportEnabled"
+                      :disabled="!emailConfigured"
+                      @change="handleSaveDailyReport"
+                    />
+                    <span class="settings__switch-track"></span>
+                    <span class="settings__switch-thumb"></span>
+                  </label>
+                </td>
+              </tr>
             </tbody>
           </table>
           <p v-if="!emailConfigured" class="settings__hint" style="color:var(--warning-500);margin-top:8px;">请先配置邮箱后再开启通知</p>
+          <div v-if="emailConfigured" style="margin-top:12px;">
+            <button
+              class="settings__toggle-btn settings__toggle-btn--test"
+              :disabled="dailyReportSending"
+              @click="handleSendDailyReport"
+            >
+              {{ dailyReportSending ? '发送中...' : '立即发送今日日报' }}
+            </button>
+          </div>
         </div>
       </div>
 

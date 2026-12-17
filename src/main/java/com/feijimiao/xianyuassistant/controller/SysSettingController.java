@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import com.feijimiao.xianyuassistant.controller.dto.*;
 import com.feijimiao.xianyuassistant.service.SysSettingService;
 import com.feijimiao.xianyuassistant.service.EmailNotifyService;
+import com.feijimiao.xianyuassistant.service.DailyReportService;
 import com.feijimiao.xianyuassistant.notify.NotifyService;
 import com.feijimiao.xianyuassistant.service.bo.*;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +42,9 @@ public class SysSettingController {
 
     @Autowired(required = false)
     private EmailNotifyService emailNotifyService;
+
+    @Autowired(required = false)
+    private DailyReportService dailyReportService;
 
     @Autowired
     private NotifyService notifyService;
@@ -178,6 +182,30 @@ public class SysSettingController {
         } catch (Exception e) {
             log.error("测试邮箱失败", e);
             return ResultObject.failed("测试邮箱失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 立即发送今日经营日报（Plus 增强）
+     */
+    @PostMapping("/testDailyReport")
+    @RequirePermission("settings:write")
+    public ResultObject<?> testDailyReport() {
+        try {
+            if (emailNotifyService == null || dailyReportService == null) {
+                return ResultObject.failed("日报服务未初始化");
+            }
+            if (!emailNotifyService.isEmailConfigured()) {
+                return ResultObject.failed("邮箱配置不完整，请先配置SMTP信息");
+            }
+            String error = dailyReportService.sendDailyReport(java.time.LocalDate.now());
+            if (error == null) {
+                return ResultObject.success("今日经营日报已发送到邮箱，请检查收件箱");
+            }
+            return ResultObject.failed(error);
+        } catch (Exception e) {
+            log.error("发送经营日报失败", e);
+            return ResultObject.failed("发送经营日报失败: " + e.getMessage());
         }
     }
 

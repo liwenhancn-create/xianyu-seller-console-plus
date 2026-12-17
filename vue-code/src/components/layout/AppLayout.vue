@@ -219,9 +219,9 @@ onUnmounted(() => {
     >
       <div class="sidebar__header">
         <button class="brand" type="button" @click="openUpdateDialog">
-          <img class="brand__mark" src="/brand-mark.svg" alt="XianYu Seller Console" />
+          <img class="brand__mark" src="/brand-mark.svg" alt="XianYu Seller Console Plus" />
           <div class="brand__copy">
-            <strong>XianYu Seller Console</strong>
+            <strong>XianYu Seller Console <span class="brand__plus">Plus</span></strong>
             <small>
               Operations Console
               <span class="brand__version" :class="{ 'brand__version--new': hasNewVersion }">
@@ -440,10 +440,26 @@ onUnmounted(() => {
 }
 
 .brand__copy strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--text-1);
   font-size: 15px;
   font-weight: 750;
   line-height: 1.2;
+}
+
+.brand__plus {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  border-radius: var(--radius-pill);
+  background: var(--gradient-brand);
 }
 
 .brand__copy small {

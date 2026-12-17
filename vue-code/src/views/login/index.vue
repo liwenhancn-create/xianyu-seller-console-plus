@@ -196,10 +196,10 @@ async function handleRegister() {
     <div class="login-card">
       <!-- Logo -->
       <div class="login-logo">
-        <img class="login-logo-icon" src="/brand-mark.svg" alt="XianYu Seller Console" />
+        <img class="login-logo-icon" src="/brand-mark.svg" alt="XianYu Seller Console Plus" />
         <div class="login-logo-copy">
-          <strong>XianYu Seller Console</strong>
-          <small>Local Seller Operations Console</small>
+          <strong>XianYu Seller Console <span class="login-plus">Plus</span></strong>
+          <small>Plus 社区增强版 · Local Seller Operations Console</small>
         </div>
       </div>
 
@@ -448,10 +448,25 @@ async function handleRegister() {
 }
 
 .login-logo-copy strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--text-1);
   font-size: 16px;
   font-weight: 750;
   line-height: 1.3;
+}
+
+.login-plus {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  border-radius: var(--radius-pill);
+  background: var(--gradient-brand);
 }
 
 .login-logo-copy small {

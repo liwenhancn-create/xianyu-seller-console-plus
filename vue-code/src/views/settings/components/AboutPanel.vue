@@ -34,13 +34,13 @@ async function copyDiagnostics() {
     <div class="settings__panel-title">关于</div>
 
     <section class="about-hero" aria-labelledby="about-title">
-      <img class="about-hero__mark" :src="brandMark" alt="XianYu Seller Console" />
+      <img class="about-hero__mark" :src="brandMark" alt="XianYu Seller Console Plus" />
       <div class="about-hero__content">
-        <p class="about-hero__eyebrow">PERSONAL SELLER CONSOLE</p>
-        <h2 id="about-title" class="about-hero__title">XianYu Seller Console</h2>
-        <p class="about-hero__desc">A focused workspace for seller accounts, products, messages, and automation workflows.</p>
+        <p class="about-hero__eyebrow">PLUS COMMUNITY EDITION</p>
+        <h2 id="about-title" class="about-hero__title">XianYu Seller Console <span class="about-plus-tag">Plus</span></h2>
+        <p class="about-hero__desc">在开源原版之上持续修补与增强的自托管闲鱼卖家控制台 · 基于上游 v3.5.29（Apache-2.0）</p>
         <div class="about-hero__meta">
-          <span class="about-version">当前版本 v{{ appVersion }}</span>
+          <span class="about-version">当前版本 v{{ appVersion }} · Plus</span>
           <span class="about-status"><span class="about-status__dot" aria-hidden="true"></span>本地服务运行中</span>
         </div>
       </div>
@@ -71,6 +71,21 @@ async function copyDiagnostics() {
       </section>
     </div>
 
+    <section class="about-card" aria-labelledby="about-plus-title" style="margin-top:14px;">
+      <div class="about-card__kicker">PLUS ENHANCEMENTS</div>
+      <h3 id="about-plus-title" class="about-card__title">本分支增强了什么</h3>
+      <p class="about-card__desc">原版 v3.5.29 之外，由社区分支新增与修复的能力；上游提交的加固仅做合入与验证。</p>
+      <ul class="about-list">
+        <li><strong>每日经营日报</strong><span>每天 22:00 邮件汇总订单、自动发货、自动回复与账号状态，可在设置页手动触发</span></li>
+        <li><strong>跨页面记住账号</strong><span>切换功能或刷新页面后保持上次所选账号</span></li>
+        <li><strong>发货内容 220 字</strong><span>前端输入、后端校验、配置保存与 AI 润色上限同步放宽到 220 字</span></li>
+        <li><strong>账号失效熔断</strong><span>Cookie 失效后停止空转重连与保活，等待重新扫码恢复</span></li>
+        <li><strong>告警邮件去重</strong><span>同一账号同类提醒 6 小时内只发一封，发送失败自动释放重试</span></li>
+        <li><strong>稳定性修复</strong><span>旧库升级索引报错、Token 失效诊断信息、商品图/头像 http 被 CSP 拦截</span></li>
+        <li><strong>安全加固（合入上游）</strong><span>出站地址校验防 SSRF、ReDoS 防护、安全响应头、请求编号与备份导入预检</span></li>
+      </ul>
+    </section>
+
     <section class="about-note" aria-labelledby="about-safety-title">
       <div class="about-note__icon" aria-hidden="true">i</div>
       <div>
@@ -85,8 +100,8 @@ async function copyDiagnostics() {
     </section>
 
     <section class="about-footer" aria-label="应用信息">
-      <span>XianYu Seller Console · Self-hosted Edition</span>
-      <span>数据保存在当前服务实例中</span>
+      <span>XianYu Seller Console Plus · Self-hosted Edition</span>
+      <span>上游 yuchen0x1/Xianyu-Assistant · 原作者 IAMLZY2018 · Apache-2.0</span>
     </section>
 
     <section class="about-diagnostics" aria-labelledby="about-diagnostics-title">
