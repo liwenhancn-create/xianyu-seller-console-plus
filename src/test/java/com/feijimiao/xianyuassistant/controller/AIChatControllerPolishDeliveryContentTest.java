@@ -242,6 +242,30 @@ class AIChatControllerPolishDeliveryContentTest {
         assertThat(result.getMsg()).contains("超过200字");
     }
 
+    /**
+     * 模型输出长度不受输入约束（输入上限 200 字，输出没有）。旧实现先拿未定长输出跑
+     * 字符类正则，纯字母串上会平方级回溯（CodeQL java/polynomial-redos）。当前实现使用
+     * 无回溯扫描器，且长度闸门在令牌还原/敏感片段扫描之前，超长输出必须立即被拒绝。
+     */
+    @Test
+    void rejectsPathologicallyLongModelOutputBeforeAnyFragmentScanning() {
+        String original = "卡密：ABC123";
+        String pathological = "__XY_DELIVERY_LITERAL_0__" + "a".repeat(120_000);
+        when(dynamicAIChatClientManager.isAvailable()).thenReturn(true);
+        when(aiService.polishDeliveryContent(anyString())).thenReturn(pathological);
+
+        long startedAt = System.nanoTime();
+        ResultObject<AIChatController.PolishDeliveryContentRespDTO> result =
+                controller.polishDeliveryContent(request(original));
+        long elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000;
+
+        assertThat(result.getCode()).isEqualTo(500);
+        assertThat(result.getMsg()).contains("超过200字");
+        assertThat(elapsedMillis)
+                .as("超长输出必须在令牌还原和敏感片段扫描之前被长度闸门拦下")
+                .isLessThan(2000);
+    }
+
     private AIChatController.PolishDeliveryContentReqDTO request(String content) {
         AIChatController.PolishDeliveryContentReqDTO req =
                 new AIChatController.PolishDeliveryContentReqDTO();

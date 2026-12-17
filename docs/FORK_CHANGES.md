@@ -1,6 +1,13 @@
-# 本分支相对上游 v3.5.27 的改动说明
+# 本分支改动说明（相对上游 v3.5.27 / 合入 v3.5.29 加固）
 
-上游基线：`yuchen0x1/Xianyu-Assistant` tag `v3.5.27`（commit `748b56949f3e9d288d07417c54aa38696d09d6da`，Apache-2.0）。
+上游基线：`yuchen0x1/Xianyu-Assistant` tag `v3.5.27`（commit `748b5694`，Apache-2.0）。
+当前源码版本：`3.5.29`，另按提交合入上游三个未发布加固提交（保留原作者提交信息）：
+
+| 原提交 | 作者 | 内容 |
+|---|---|---|
+| `c7bfae5` | yuchen0x1（冷漠不是神） | 出站请求公网地址策略（SSRF/DNS 重绑定加固）+ 无回溯发货文案扫描器 |
+| `dd61bbd` | yuchen0x1 | 安全响应头、请求编号追踪、备份导入预检（含前端） |
+| `e5a5864` | yuchen0x1 | AI 润色超长输出 ReDoS 修复（其正则改动已被无回溯扫描器取代，仅保留其超长输出回归场景） |
 
 本分支只做低风险加固，不新增数据库表、不改变自动发货/自动回复的业务判定。
 
@@ -97,3 +104,26 @@ Token 接口失败时，上游日志只有：
 - 一致性快照：每 6 小时使用 SQLite Online Backup API（不是直接复制正在写入的库文件），并备份 `delivery-content.txt`、`credential-secret.key`、`jwt-secret.key`，按类别轮换。
 - 维护：清理 14 天前日志目录、轮转超过 1 MiB 的 `guardian.log`；拉起时默认注入 `XIANYU_ASSISTANT_AUTO_UPDATE_ENABLED=false`。
 - 用法见 `ops/README.md`；只读自检：`python guardian.pyw --console-dir <部署目录> --watch 2 --check`。
+
+## 5. 合入上游出站请求与文案解析加固（原提交 c7bfae5）
+
+- **`PublicAddressPolicy`**：统一判定公网单播地址，排除回环、私网、CGNAT、链路本地、组播、文档/基准测试/保留段、IPv4-mapped IPv6 等；校验结果作为固定 DNS 答案用于实际连接，禁止重定向，并强制 `Proxy.NO_PROXY`，防止系统代理绕过校验（SSRF / DNS 重绑定）。
+- **`ImageUploadServiceImpl` / `WebhookService`**：先解析并校验全部地址均为公网，再用 `OkHttpClient` 派生客户端绑定该校验结果建立连接；Webhook 关闭 HTTPS 重定向跟随。
+- **`DeliveryContentScanner` + `AIChatController`**：用线性、无回溯扫描器替换 AI 发货文案保护与敏感片段检查中的回溯正则；超长模型输出在令牌还原/敏感片段扫描之前按长度上限拦截。
+
+## 6. 合入安全响应头、请求追踪与备份导入预检（原提交 dd61bbd）
+
+- **`SecurityHeadersFilter`**：全站注入 CSP（`script-src 'self'`，不允许内联脚本）、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Permissions-Policy`、`Cross-Origin-Opener-Policy`。
+- **`RequestCorrelationFilter`**：每个请求生成/沿用经过字符校验的 `X-Request-Id`，写入响应头与日志 MDC（请求结束清理），便于按故障编号定位日志。
+- **备份导入预检**：新增 `POST /api/backup/preflight`（管理员 + `backup:write`），只读解析备份，返回可导入模块、顺序、记录数、缺失字段与告警；前端设置页加入预检展示与故障编号复制。不写库、不解密凭据。
+
+## 7. 本分支追加修复与测试
+
+- **备份预检缺失字段确定性排序**：`DataBackupServiceImpl.resolveModulesToImport()` 先收集全部缺失必需字段，排序后一次性写入报错；`findMissingListKeys()` 返回的缺失列表同样排序，避免 `Set.of(...)` 随机遍历顺序导致预检界面/报错抖动。修复了上游 `DataBackupPreflightTest.reportsMissingRequiredFieldsAsError` 因顺序随机而失败的问题。
+- **ReDoS 回归守卫**：`AIChatControllerPolishDeliveryContentTest.rejectsPathologicallyLongModelOutputBeforeAnyFragmentScanning` 使用 12 万字符纯字母模型输出，断言 2 秒内返回「超过200字」，防止未来重构把长度检查移回扫描之后。
+
+## 验证记录（3.5.29 合并后）
+
+- 后端：全量单元测试见 Release 说明（本轮按新增/安全/回归用例先跑 74 项全部通过，随后执行全量 `mvnw package`）。
+- 前端：`npm test` 10 个测试文件 45 项通过；`npm run build` 通过（Vue 3 + Vite）。
+- 前端构建在受限环境中若因 Vite `emptyOutDir` 一次删除超过 50 个旧构建产物被拦截，可先删除 `src/main/resources/static/assets`（未跟踪的构建产物）再执行 `npm run build`。

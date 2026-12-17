@@ -336,6 +336,8 @@ public class DataBackupServiceImpl implements DataBackupService {
                 missing.add(requiredKey);
             }
         }
+        // handler 返回的 Set 可能是无序的（如 Set.of），排序保证预检界面和报错信息稳定可复现。
+        missing.sort(String::compareTo);
         return missing;
     }
 
@@ -387,11 +389,13 @@ public class DataBackupServiceImpl implements DataBackupService {
             if (moduleData.containsKey("_error")) {
                 throw new IllegalArgumentException("备份模块导出不完整，拒绝导入: " + moduleKey);
             }
-            for (String requiredKey : requiredListKeys(handler, backupVersion)) {
-                if (!(moduleData.get(requiredKey) instanceof List<?>)) {
-                    throw new IllegalArgumentException(
-                            "备份模块缺少数组字段 " + requiredKey + ": " + moduleKey);
-                }
+            List<String> missingRequiredKeys = requiredListKeys(handler, backupVersion).stream()
+                    .filter(requiredKey -> !(moduleData.get(requiredKey) instanceof List<?>))
+                    .sorted()
+                    .toList();
+            if (!missingRequiredKeys.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "备份模块缺少数组字段 " + String.join(", ", missingRequiredKeys) + ": " + moduleKey);
             }
             modulesData.put(moduleKey, moduleData);
         }

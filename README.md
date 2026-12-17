@@ -1,10 +1,10 @@
 # 闲鱼卖家运营控制台 · 社区加固版
 
 > 面向自有闲鱼账号的本地化运营工具：统一管理账号、商品、消息、发货、库存与自动化任务。
-> 本仓库是上游 [yuchen0x1/Xianyu-Assistant](https://github.com/yuchen0x1/Xianyu-Assistant) **v3.5.27** 的社区维护分支（非官方），在保持功能与数据完全兼容的前提下，新增 **旧库升级修复、Token 故障诊断、默认安全配置** 以及可选组件 **Guardian 账号看门狗**。
+> 本仓库基于上游 [yuchen0x1/Xianyu-Assistant](https://github.com/yuchen0x1/Xianyu-Assistant) **v3.5.27**，并合入上游未正式发布的加固分支（`codex/v3.5.29-hardening`、`security/outbound-url-and-content-boundaries`、`fix/redos-delivery-polish`），源码版本为 **3.5.29**。在保持数据与功能兼容的前提下，新增 **旧库升级修复、Token 故障诊断、默认安全配置** 以及可选组件 **Guardian 账号看门狗**。
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Base](https://img.shields.io/badge/base-v3.5.27-blue.svg)](https://github.com/yuchen0x1/Xianyu-Assistant/releases/tag/v3.5.27)
+[![Base](https://img.shields.io/badge/base-v3.5.27%20%2B%20v3.5.29%20hardening-blue.svg)](https://github.com/yuchen0x1/Xianyu-Assistant)
 [![Java](https://img.shields.io/badge/Java-21-orange.svg)](#环境要求)
 
 ## 原作者与来源（请先读）
@@ -12,8 +12,8 @@
 | 角色 | 作者 / 仓库 |
 |---|---|
 | 原始项目作者 | **IAMLZY2018** — [IAMLZY2018/XianYuAssistant](https://github.com/IAMLZY2018/XianYuAssistant) |
-| v3 主线维护者 | **yuchen0x1** — [yuchen0x1/Xianyu-Assistant](https://github.com/yuchen0x1/Xianyu-Assistant)（本分支基线为 `v3.5.27`，commit `748b5694`） |
-| 本分支 | **liwenhancn-create / 社区加固版** — 非官方分支，仅做下方列出的加固与增强，遵循 Apache-2.0 |
+| v3 主线维护者 | **yuchen0x1** — [yuchen0x1/Xianyu-Assistant](https://github.com/yuchen0x1/Xianyu-Assistant)（本分支从 `v3.5.27` commit `748b5694` 起步，并逐提交合入其 3.5.29 加固分支改动） |
+| 本分支 | **liwenhancn-create / 社区加固版** — 非官方分支，整合上游待发布的安全加固并增加下方列出的增强，遵循 Apache-2.0 |
 
 本分支不代表原作者立场，也不替原作者承接问题；与上游相同的功能、界面和缺陷均归功于原作者。
 
@@ -27,6 +27,12 @@
 2. **Token 失败中文诊断结论（`WebSocketTokenServiceImpl`）**
    - 产生 `ret` 摘要的同时输出可执行建议，例如「会话或令牌已过期：先尝试自动续期，仍失败需在控制台重新扫码登录」「需要滑块验证：请按控制台提示完成人工验证」「触发平台风控：已转入人工验证/暂停流程」等；附单元测试 `TokenFailureDiagnosisTest`
 3. **HTTP 非 2xx 时记录错误响应摘要，并将其交给风控/过期关键字判断流程**（原先直接丢掉了错误响应体）
+4. **合入上游 3.5.29 待发布安全加固**
+   - **安全响应头**：全站启用 CSP（脚本仅同源，不放开 `unsafe-inline`/`unsafe-eval`）、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、`Cross-Origin-Opener-Policy`
+   - **请求编号追踪**：每个请求返回 `X-Request-Id` 并写入 MDC 日志，报障时可用编号在日志里精确定位单次请求
+   - **备份导入预检**：导入前先只读解析备份，展示模块、记录条数、缺失字段与告警，确认后再导入；仅管理员可用
+   - **出站请求加固**：图片下载与 Webhook 仅允许解析到公网地址，校验后的 DNS 结果固定用于实际连接，禁止重定向，防 SSRF/DNS 重绑定；代理环境强制直连避免绕过校验
+   - **文案扫描防 ReDoS**：AI 润色保护改用零回溯的确定性扫描器，并在令牌还原/敏感片段扫描之前限制模型输出长度
 
 ## 优化了哪些缺陷
 
@@ -35,6 +41,8 @@
 | 1 | **旧库升级首次启动失败**：`schema.sql` 先于迁移脚本执行，旧库缺少 `delivered_time` 列时 `CREATE INDEX idx_kami_item_pending` 抛 `no such column: delivered_time`，应用起不来（3.4.x → 3.5.27 实测复现） | `DatabaseConfig` 仅对「`CREATE INDEX` + `no such column`」的语句记录 WARN 并延迟到迁移后由初始化流程补建索引；其他 SQL 错误仍照常抛出。附回归测试 `DatabaseConfigLegacyUpgradeTest` |
 | 2 | **Token 刷新失败无法定位原因**：日志只有 `获取accessToken失败，响应长度: 114`，分不清会话过期、滑块还是风控 | 输出脱敏截断的 `ret` 状态摘要（最多 3 项、≤180 字符）与中文诊断；不写 Cookie、accessToken 或完整响应体 |
 | 3 | **在线更新/自更新默认开启**：会替换 JAR 文件名、绕过外部守护脚本；上游只打 tag 未上传安装包的版本（v3.5.28）会让自动更新每 6 小时空跑一次失败 | `update-check` / `self-update` / `auto-update` 默认关闭，可用环境变量显式恢复（见下方配置表） |
+| 4 | **备份预检缺失字段顺序不确定**：处理器返回的 `Set.of(...)` 遍历顺序随机，同一份备份的报错/缺失字段顺序可能每次不同 | `preflightImport` 对缺失必需字段排序后再输出，报错一次列出全部缺失字段；补回归用例 `reportsMissingRequiredFieldsAsError` |
+| 5 | **AI 润色超长输出会进入回溯正则**（上游 CodeQL `java/polynomial-redos`） | 采用零回溯扫描器 + 长度闸门前置；额外加入 12 万字符纯字母输出的 2 秒时限回归测试 |
 
 详细根因、代码位置与验证记录见 [`docs/FORK_CHANGES.md`](docs/FORK_CHANGES.md)。
 
@@ -89,7 +97,7 @@
 2. 校验 SHA-256 后运行：
 
 ```bash
-java -Xms256m -Xmx1024m -Dserver.port=12400 -jar XianYuSellerConsole-3.5.27.jar
+java -Xms256m -Xmx1024m -Dserver.port=12400 -jar XianYuSellerConsole-3.5.29.jar
 ```
 
 3. 浏览器打开 <http://localhost:12400>
@@ -103,7 +111,7 @@ npm run build
 
 cd ..
 ./mvnw -B -ntp -DskipTests clean package
-java -jar target/XianYuSellerConsole-3.5.27.jar
+java -jar target/XianYuSellerConsole-3.5.29.jar
 ```
 
 Windows 下 Maven 使用 `mvnw.cmd`。前端构建产物不提交到仓库，打包前必须先执行 `npm run build`。
@@ -135,7 +143,7 @@ Windows 下 Maven 使用 `mvnw.cmd`。前端构建产物不提交到仓库，打
 
 ## 与上游的关系
 
-- 基线：`yuchen0x1/Xianyu-Assistant` tag `v3.5.27`（commit `748b5694`，Apache-2.0）
+- 基线：`yuchen0x1/Xianyu-Assistant` tag `v3.5.27`（commit `748b5694`，Apache-2.0）；另按提交合入了上游 3.5.29 加固分支的 3 个提交（出站请求/DNS 固定、安全响应头/请求追踪/备份预检、文案 ReDoS 修复），上游尚未正式发布这些提交
 - 本项目是独立维护的社区分支，不代表上游官方；上游的 QQ 群、Telegram、Star History 等渠道归上游所有，本分支问题请在本仓库提 Issue
 - 欢迎把本分支的修复以 PR 反馈给上游；上游若合并同一修复，本分支会跟进同步
 - 详细根因、文件位置与测试记录见 [`docs/FORK_CHANGES.md`](docs/FORK_CHANGES.md)
