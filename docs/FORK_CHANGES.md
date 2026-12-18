@@ -237,3 +237,9 @@ Token 接口失败时，上游日志只有：
 - `goods/goods.css`、`.messages/messages.css` 头部改 `flex-wrap:wrap` + 标题 `white-space:nowrap`/`flex:0 0 auto`，操作区 `flex-wrap:wrap; justify-content:flex-end; min-width:0`，修复 1024 宽下标题竖排、按钮与开关被裁切。
 - 验证：本机 Chromium CDP 巡检 22 个页面 × 1366/1024 两个宽度，整页横向溢出均为 0；发货记录/操作日志表格为容器内横向滚动（设计内），非错位。
 - 版本 3.5.39 → 3.5.40。
+
+## 21. 2026-12-18 3.5.41：连接管理页控制台报错修复
+
+- `connection/components/QRUpdateDialog.vue` 把 `stopPolling` 定义前移到 `watch(..., {immediate:true})` 之前，消除初始化时 `ReferenceError: Cannot access k before initialization`（CDP 巡检在 /connection 捕获）；页面可见功能不受影响。
+- 验证：前端 type-check、56 项测试；后端 814 项测试；Chromium CDP 巡检 22 页 × 1366/1080/1024 三档宽度。
+- 版本 3.5.40 → 3.5.41。

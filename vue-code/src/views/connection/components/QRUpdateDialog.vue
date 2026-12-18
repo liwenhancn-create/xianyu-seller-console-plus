@@ -30,6 +30,14 @@ let pollTimer: number | null = null
 let pollGeneration = 0
 let pollInFlightGeneration: number | null = null
 
+// 必须在 immediate watch 之前定义：初始 modelValue=false 会立即走到 stopPolling
+const stopPolling = () => {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
 watch(() => props.modelValue, (newVal) => {
   if (newVal) {
     generateQR()
@@ -116,13 +124,6 @@ const startPolling = (generation: number) => {
       }
     }
   }, 2000)
-}
-
-const stopPolling = () => {
-  if (pollTimer) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
 }
 
 const handleLoginSuccess = async () => {

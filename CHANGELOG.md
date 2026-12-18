@@ -6,6 +6,13 @@
 
 日期沿用项目历史记录（北京时间），不把标签重建或迁仓日期当作原始发布日期。未记载的日期保持未知；旧版本功能和发布源描述仅反映当时状态。官方发布源在 2026-11-03 随 v3.5.16 迁至 GitHub，此前 Gitee 说明属于历史记录。旧测试记录不表示本轮重新执行或验证真实交易。v3.5 系列的原始实现记录保存在[技术档案](docs/releases/technical-history-v3.5.md)。
 
+# Version 3.5.41
+
+连接管理页控制台报错修复（Plus 分支，无数据库结构变更）。
+
+- **消除 ReferenceError**：`QRUpdateDialog.vue` 的 `watch(..., { immediate: true })` 会在组件初始化时立刻调用 `stopPolling()`，但该函数原本定义在 watch 之后（TDZ），导致每次打开连接管理页控制台都报 `Cannot access 'k' before initialization`。现将 `stopPolling` 定义前移到 watch 之前；页面可见功能不受影响，仅去掉这一条运行时报错。
+- 版本 3.5.40 → 3.5.41。
+
 # Version 3.5.40
 
 页面头部与顶栏选择器去重（Plus 分支，无数据库结构变更）。
