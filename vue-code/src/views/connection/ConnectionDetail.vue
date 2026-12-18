@@ -104,6 +104,13 @@ const loadOperationLogs = async () => {
   }
 }
 
+const notifyActionError = (prefix: string, error: unknown) => {
+  const err = error as Error & { messageShown?: boolean }
+  if (err?.messageShown) return
+  const msg = err?.message || '未知错误'
+  showError(msg.startsWith('WebSocket连接启动失败') ? msg : `${prefix}: ${msg}`)
+}
+
 const handleStartConnection = async () => {
   if (!accountId.value) return
   statusLoading.value = true
@@ -119,7 +126,7 @@ const handleStartConnection = async () => {
     }
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') {
-      showError('启动连接失败: ' + (error as Error).message)
+      notifyActionError('启动连接失败', error)
     }
   } finally {
     statusLoading.value = false
@@ -140,7 +147,7 @@ const handleStopConnection = async () => {
       throw new Error(response.msg || '断开连接失败')
     }
   } catch (error) {
-    showError('断开连接失败: ' + (error as Error).message)
+    notifyActionError('断开连接失败', error)
   } finally {
     statusLoading.value = false
   }
@@ -175,7 +182,7 @@ const handlePauseAutomation = async () => {
     toast.success('已暂停自动化')
     await loadRiskStatus()
   } catch (error) {
-    showError('暂停自动化失败: ' + (error as Error).message)
+    notifyActionError('暂停自动化失败', error)
   } finally {
     riskSaving.value = false
   }
@@ -193,7 +200,7 @@ const handleResumeAutomation = async () => {
     toast.success('已恢复自动化')
     await loadRiskStatus()
   } catch (error) {
-    showError('恢复自动化失败: ' + (error as Error).message)
+    notifyActionError('恢复自动化失败', error)
   } finally {
     riskSaving.value = false
   }

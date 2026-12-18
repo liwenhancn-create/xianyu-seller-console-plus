@@ -520,7 +520,7 @@ public class WebSocketServiceImpl implements WebSocketService {
             String cookieStr = CredentialCipher.decrypt(accountService.getCookieByAccountId(accountId));
             if (cookieStr == null || cookieStr.isEmpty()) {
                 log.error("未找到账号Cookie: accountId={}", accountId);
-                throw new com.feijimiao.xianyuassistant.exception.CookieNotFoundException("未找到账号Cookie，请先配置Cookie");
+                throw buildMissingCookieException(accountId);
             }
 
             // 解析Cookie
@@ -598,7 +598,7 @@ public class WebSocketServiceImpl implements WebSocketService {
             String cookieStr = CredentialCipher.decrypt(accountService.getCookieByAccountId(accountId));
             if (cookieStr == null || cookieStr.isEmpty()) {
                 log.error("【账号{}】未找到账号Cookie", accountId);
-                throw new com.feijimiao.xianyuassistant.exception.CookieNotFoundException("未找到账号Cookie，请先配置Cookie");
+                throw buildMissingCookieException(accountId);
             }
             log.info("【账号{}】Cookie长度={}", accountId, cookieStr.length());
 
@@ -1272,6 +1272,30 @@ public class WebSocketServiceImpl implements WebSocketService {
 
             scheduleTokenRefreshRetry(accountId);
         }
+    }
+
+    /**
+     * 无有效 Cookie 时区分“从未配置”与“已过期/已失效”，避免把过期误报成未配置。
+     */
+    private RuntimeException buildMissingCookieException(Long accountId) {
+        try {
+            XianyuCookie latest = xianyuCookieMapper.selectOne(
+                    new LambdaQueryWrapper<XianyuCookie>()
+                            .eq(XianyuCookie::getXianyuAccountId, accountId)
+                            .orderByDesc(XianyuCookie::getCreatedTime)
+                            .last("LIMIT 1"));
+            if (latest != null && latest.getCookieStatus() != null && latest.getCookieStatus() == 2) {
+                return new com.feijimiao.xianyuassistant.exception.CookieExpiredException(
+                        "Cookie已过期，请使用“扫码更新”重新登录后再连接");
+            }
+            if (latest != null && latest.getCookieStatus() != null && latest.getCookieStatus() == 3) {
+                return new com.feijimiao.xianyuassistant.exception.CookieExpiredException(
+                        "Cookie已失效，请使用“扫码更新”重新登录后再连接");
+            }
+        } catch (Exception e) {
+            log.warn("读取账号Cookie状态失败: accountId={}, errorType={}", accountId, e.getClass().getSimpleName());
+        }
+        return new com.feijimiao.xianyuassistant.exception.CookieNotFoundException("未找到账号Cookie，请先配置Cookie");
     }
 
     private PersistedTokenState readPersistedTokenState(Long accountId) {

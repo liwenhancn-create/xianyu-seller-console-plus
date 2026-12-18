@@ -217,3 +217,9 @@ Token 接口失败时，上游日志只有：
 - **数据面板**：`dashboard/index.vue` 补统计日期与口径 chip、成交/咨询 TOP 商品 ID、操作类型中文映射与默认「其他操作」、失败原因中文摘要、健康度成功率入口；关键词/健康度/失败原因/账号对比按 `selectedDate` 取数并加竞态保护；新增 `.dp__title-wrap/.dp__date-caption/.dp__chart-title-row/.dp__scope-chip/.dp__rank-id/.dp__rank-badge--link` 样式；`operation-log/useOperationLog.ts` 读取 `?status=0` 初始筛选失败。
 - **UI 修复**：`orders/index.vue + orders.css` 头部改纵向两行、工具栏 `flex-wrap`、记录数移入标题行、搜索框自适应；`pending-orders/index.vue` 账号选择/自动刷新/间隔/自动发货合并为单卡片工具栏并统一控件尺寸；`todo/index.vue` 汇总网格改 `repeat(4,minmax(0,1fr)) 104px`；自动回复开启前 AI 配置与知识资料校验、上传 5000 字上限与去重；连接详情卡网格 `minmax(0,1fr)` 防溢出；自动发货批量条双层三列；账号表格 `table-layout: fixed` + 窄屏隐藏创建时间/统计列；Webhook 复选框样式隔离；命令面板补 9 个页面（共 21 项）；删除顶栏重复主题按钮；路由切换滚动归零；Toast 下移 `calc(var(--header-height, 56px) + 12px)`。
 - 版本 3.5.37 → 3.5.38。
+
+## 19. 2026-12-18 3.5.39：连接失败提示修正
+
+- `connection/components/ConnectionDetail.vue`、`connection/ConnectionDetail.vue` 新增 `notifyActionError`：请求层 `messageShown` 已提示时页面不再二次弹 toast，且当服务端文案已以「WebSocket连接启动失败」开头时不重复拼前缀。
+- `WebSocketServiceImpl` 新增 `buildMissingCookieException`：无有效 Cookie 时读取最新凭证记录，`cookie_status=2/3` 抛 `CookieExpiredException`（提示使用“扫码更新”），仅无记录或空文本才抛 `CookieNotFoundException`。
+- 版本 3.5.38 → 3.5.39。
