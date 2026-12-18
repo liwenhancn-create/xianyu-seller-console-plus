@@ -165,3 +165,10 @@ Token 接口失败时，上游日志只有：
 - **国内更新加速**：新增 `app.update-check.github-proxy-prefix`（`XIANYU_ASSISTANT_GITHUB_PROXY_PREFIX`，示例 `https://gh-proxy.com`）。`UpdateCheckService.resolveUpdateApiUrl()` 与 `SelfUpdateService.resolveAssets()` 把 GitHub API 地址包成 `前缀/https://api.github.com/...`；下载依次尝试 `jar-base-url` → 加速前缀 → 官方源。安全约束：前缀必须 HTTPS、无凭据/查询串、非 GitHub 官方域；`isTrustedProxiedGithubApiUri` / `isAllowedProxiedGithubApiUri` 仅放行「已配置前缀 + 受信任 GitHub 路径」，非官方主机仍拒绝；内容仍强制 SHA-256 校验。售卖版启动脚本默认开启。
 - **一键诊断包**：`DiagnosticBundleService` 生成 zip（`README.txt` / `summary.json` / `recent-log.txt`），`GET /api/system/diagnostics/export`（`settings:read`）下载；summary 只含版本/环境/DB 大小/统计计数/账号与 Cookie 状态（不含昵称、凭据明文），日志取最近日期 `all.log` 末尾最多 600 行并脱敏（Authorization、cookie 键值、Cookie 分段、password/token/secret/api_key/webhook、sk- 密钥、邮箱）；不含数据库文件。
 - 测试：`DiagnosticBundleServiceTest`（7 项）、`SelfUpdateServiceTest` 新增加速前缀/API 校验用例、`UpdateCheckServiceTest` 新增前缀包装与合法性用例、前端 `tests/onboarding-and-diagnostics.test.ts`（5 项）；后端全量 807 项通过（2 项条件跳过），前端 56 项通过。
+
+## 13. 2026-12-18 3.5.33：诊断包补充最近发货失败原因
+
+- `summary.json` 新增 `recentFailedOrders`（最多 10 条 `state=-1` 订单）：`createTime`、`accountId`、`orderIdMasked`/`goodsIdMasked`（`****` + 末 4 位，长度 ≤ 4 一律 `****`）、`failReason`（`sanitize` 后截断 300 字，超出加 `...`）；不输出买家昵称、金额、聊天内容。`counts.failedOrders` 为失败总数。
+- 查询异常降级为 `recentFailedOrders: [{"error": "..."}]` 与 `failedOrders: "error:..."`，整包仍可生成。
+- 新增 `XianyuGoodsOrderMapper.selectRecentFailed`；`DiagnosticBundleServiceTest` 3 项新用例。
+- 背景：生产（2026-12-18）升级 3.5.32 时同步清理了停用账号 1 名下的 10 条自动发货配置（删前已导出 JSON、快照 `pre-3.5.32-20261218-1132.db`）。

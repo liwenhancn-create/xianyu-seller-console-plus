@@ -3,6 +3,7 @@ package com.feijimiao.xianyuassistant.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.feijimiao.xianyuassistant.entity.XianyuAccount;
 import com.feijimiao.xianyuassistant.entity.XianyuCookie;
+import com.feijimiao.xianyuassistant.entity.XianyuGoodsOrder;
 import com.feijimiao.xianyuassistant.mapper.XianyuAccountMapper;
 import com.feijimiao.xianyuassistant.mapper.XianyuCookieMapper;
 import com.feijimiao.xianyuassistant.mapper.XianyuGoodsAutoDeliveryConfigMapper;
@@ -50,6 +51,10 @@ public class DiagnosticBundleService {
     private static final int MAX_LOG_BYTES = 256 * 1024;
     /** 日志最多保留的行数 */
     private static final int MAX_LOG_LINES = 600;
+    /** 诊断包最多列出的最近发货失败条数 */
+    private static final int MAX_FAILED_ORDERS = 10;
+    /** 单条失败原因的最大字符数（超出截断） */
+    private static final int MAX_FAIL_REASON_CHARS = 300;
 
     private static final Pattern AUTHORIZATION = Pattern.compile(
             "(?i)(authorization[\"']?\\s*[:=]\\s*[\"']?)(?:(?:bearer|basic|token)\\s+)?([^\\s,;\"'&}]+)");
@@ -62,7 +67,7 @@ public class DiagnosticBundleService {
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern DATE_DIR = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
-    @Value("${app.version:3.5.32}")
+    @Value("${app.version:3.5.33}")
     private String version;
 
     @Autowired(required = false)
@@ -122,6 +127,7 @@ public class DiagnosticBundleService {
         summary.put("counts", safeCounts());
         summary.put("accounts", safeAccounts());
         summary.put("cookies", safeCookies());
+        summary.put("recentFailedOrders", safeRecentFailedOrders());
         return summary;
     }
 
@@ -147,6 +153,7 @@ public class DiagnosticBundleService {
                 ? -1L : xianyuGoodsAutoDeliveryConfigMapper.selectCount(null)));
         counts.put("goods", safeCount(() -> xianyuGoodsInfoMapper == null ? -1L : xianyuGoodsInfoMapper.selectCount(null)));
         counts.put("orders", safeCount(() -> xianyuGoodsOrderMapper == null ? -1L : xianyuGoodsOrderMapper.countAll()));
+        counts.put("failedOrders", safeCount(() -> xianyuGoodsOrderMapper == null ? -1L : xianyuGoodsOrderMapper.countDeliveryFail()));
         return counts;
     }
 
@@ -199,6 +206,48 @@ public class DiagnosticBundleService {
             list.add(error);
         }
         return list;
+    }
+
+    /**
+     * 最近发货失败摘要（state=-1，最多 {@value #MAX_FAILED_ORDERS} 条）：时间、账号、订单号/商品 ID 尾号、
+     * 脱敏并截断后的失败原因。不含买家昵称、金额、聊天内容。
+     */
+    private List<Map<String, Object>> safeRecentFailedOrders() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        if (xianyuGoodsOrderMapper == null) return list;
+        try {
+            for (XianyuGoodsOrder order : xianyuGoodsOrderMapper.selectRecentFailed(MAX_FAILED_ORDERS)) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("createTime", order.getCreateTime() == null ? null : order.getCreateTime().format(FMT));
+                row.put("accountId", order.getXianyuAccountId());
+                row.put("orderIdMasked", maskTail(order.getOrderId()));
+                row.put("goodsIdMasked", maskTail(order.getXyGoodsId()));
+                String reason = order.getFailReason() == null ? "" : sanitize(order.getFailReason());
+                row.put("failReason", truncate(reason, MAX_FAIL_REASON_CHARS));
+                list.add(row);
+            }
+        } catch (Exception e) {
+            log.warn("诊断包失败订单摘要查询失败: error={}", e.getClass().getSimpleName());
+            Map<String, Object> error = new LinkedHashMap<>();
+            error.put("error", e.getClass().getSimpleName());
+            list.add(error);
+        }
+        return list;
+    }
+
+    /** 只保留末 4 位，其余打码；过短或为空时不泄露原值。 */
+    static String maskTail(String value) {
+        if (value == null) return "";
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) return "";
+        if (trimmed.length() <= 4) return "****";
+        return "****" + trimmed.substring(trimmed.length() - 4);
+    }
+
+    static String truncate(String value, int maxChars) {
+        if (value == null) return "";
+        if (value.length() <= maxChars) return value;
+        return value.substring(0, maxChars) + "...";
     }
 
     /**
@@ -282,7 +331,8 @@ public class DiagnosticBundleService {
                 + "生成时间: " + summary.get("generatedAt") + "\n"
                 + "版本: " + summary.get("appVersion") + "\n\n"
                 + "包含文件:\n"
-                + "- summary.json: 版本、系统环境、数据库概况、账号与 Cookie 连接状态（不含昵称、凭据）\n"
+                + "- summary.json: 版本、系统环境、数据库概况、账号与 Cookie 连接状态、最近 " + MAX_FAILED_ORDERS
+                + " 条发货失败摘要（失败原因已脱敏；订单号/商品 ID 只留末 4 位；不含昵称、金额、聊天内容）\n"
                 + "- recent-log.txt: 最近一次运行的日志末尾（最多 " + MAX_LOG_LINES + " 行，已脱敏）\n\n"
                 + "本压缩包不包含数据库文件、Cookie 文本、Token、AI Key、邮箱密码。\n"
                 + "日志中的 Cookie/Token/密码/密钥/邮箱已替换为 ***；仍可能含商品标题、聊天摘要等业务内容。\n"

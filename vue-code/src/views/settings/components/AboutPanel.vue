@@ -7,7 +7,7 @@ declare const __APP_VERSION__: string
 
 defineOptions({ name: 'AboutPanel' })
 
-const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.5.32'
+const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.5.33'
 // 动态绑定资源路径，避免测试环境（Windows jsdom）对静态 src 的 file URL 解析问题
 const brandMark = '/brand-mark.svg'
 
@@ -112,7 +112,7 @@ async function downloadDiagnostics() {
         <li><strong>在线自动更新</strong><span>定时检查 GitHub 发布，SHA-256 校验后自动替换并重启；支持手动检查与更新</span></li>
         <li><strong>国内更新加速</strong><span>可配置 GitHub 加速前缀，检查更新与下载安装包不再直连 GitHub；内容仍强制 SHA-256 校验</span></li>
         <li><strong>首次上手清单</strong><span>仪表盘按真实数据提示“绑定账号 / 配置自动发货”还差哪一步，完成后可收起</span></li>
-        <li><strong>一键诊断包</strong><span>本页可下载诊断 zip（版本、环境、账号状态、脱敏日志），反馈问题不用来回截图</span></li>
+        <li><strong>一键诊断包</strong><span>本页可下载诊断 zip（版本、环境、账号状态、最近失败原因与脱敏日志），反馈问题不用来回截图</span></li>
         <li><strong>安全加固（合入上游）</strong><span>出站地址校验防 SSRF、ReDoS 防护、安全响应头、请求编号与备份导入预检</span></li>
       </ul>
     </section>
@@ -167,7 +167,7 @@ async function downloadDiagnostics() {
           若在日志目录中检索，可搜索 <code>reqId={{ lastRequestId }}</code>。
         </p>
         <p class="about-diagnostics__hint">
-          遇到问题请先点“下载诊断包”再反馈：压缩包含版本、运行环境、账号连接状态与最近日志，Cookie/Token/密码/邮箱已自动脱敏，不包含数据库文件。
+          遇到问题请先点“下载诊断包”再反馈：压缩包含版本、运行环境、账号连接状态、最近 10 条发货失败原因（脱敏、订单号只留末 4 位）与最近日志，Cookie/Token/密码/邮箱已自动脱敏，不包含数据库文件。
         </p>
       </div>
     </section>

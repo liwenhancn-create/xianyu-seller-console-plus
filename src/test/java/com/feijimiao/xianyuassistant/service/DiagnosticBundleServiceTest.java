@@ -1,5 +1,7 @@
 package com.feijimiao.xianyuassistant.service;
 
+import com.feijimiao.xianyuassistant.entity.XianyuGoodsOrder;
+import com.feijimiao.xianyuassistant.mapper.XianyuGoodsOrderMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -8,12 +10,17 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 诊断包测试：脱敏规则、日志尾部截取、zip 结构。
@@ -115,5 +122,82 @@ class DiagnosticBundleServiceTest {
         // 查询不可用时不能抛异常，用 -1 标记即可
         assertThat(summary).contains("\"accounts\" : -1");
         assertThat(summary).contains("\"orders\" : -1");
+        assertThat(summary).contains("\"failedOrders\" : -1");
+    }
+
+    @Test
+    void maskTailAndTruncateKeepOnlySafeFragments() {
+        assertThat(DiagnosticBundleService.maskTail("4001234567890123")).isEqualTo("****0123");
+        assertThat(DiagnosticBundleService.maskTail("abcd")).isEqualTo("****");
+        assertThat(DiagnosticBundleService.maskTail(" ")).isEmpty();
+        assertThat(DiagnosticBundleService.maskTail(null)).isEmpty();
+        assertThat(DiagnosticBundleService.truncate("abcdef", 3)).isEqualTo("abc...");
+        assertThat(DiagnosticBundleService.truncate("abc", 3)).isEqualTo("abc");
+    }
+
+    @Test
+    void buildBundleIncludesSanitizedRecentFailedOrders() throws Exception {
+        XianyuGoodsOrderMapper mapper = mock(XianyuGoodsOrderMapper.class);
+        when(mapper.countAll()).thenReturn(120L);
+        when(mapper.countDeliveryFail()).thenReturn(3);
+        XianyuGoodsOrder failed = new XianyuGoodsOrder();
+        failed.setId(1L);
+        failed.setXianyuAccountId(2L);
+        failed.setOrderId("4001234567890123");
+        failed.setXyGoodsId("1109564848855");
+        failed.setFailReason("发送超时 token=secret-token-xyz 买家 buyer@example.com 未收到");
+        failed.setCreateTime(LocalDateTime.of(2026, 12, 18, 10, 30, 0));
+        XianyuGoodsOrder longReason = new XianyuGoodsOrder();
+        longReason.setXianyuAccountId(2L);
+        longReason.setOrderId("4009999");
+        longReason.setFailReason("x".repeat(400));
+        when(mapper.selectRecentFailed(anyInt())).thenReturn(Arrays.asList(failed, longReason));
+
+        DiagnosticBundleService service = new DiagnosticBundleService();
+        ReflectionTestUtils.setField(service, "version", "9.9.9");
+        ReflectionTestUtils.setField(service, "xianyuGoodsOrderMapper", mapper);
+        byte[] zip = service.buildBundle();
+
+        String summary = "";
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip), StandardCharsets.UTF_8)) {
+            ZipEntry entry;
+            while ((entry = in.getNextEntry()) != null) {
+                if ("summary.json".equals(entry.getName())) {
+                    summary = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            }
+        }
+        assertThat(summary).contains("\"failedOrders\" : 3");
+        assertThat(summary).contains("\"recentFailedOrders\"");
+        assertThat(summary).contains("2026-12-18 10:30:00", "****0123", "****8855", "****9999");
+        assertThat(summary).doesNotContain("4001234567890123", "1109564848855", "4009999");
+        assertThat(summary).doesNotContain("secret-token-xyz", "buyer@example.com");
+        assertThat(summary).contains("发送超时 token=***");
+        assertThat(summary).doesNotContain("x".repeat(301));
+    }
+
+    @Test
+    void failedOrderQueryErrorDegradesToErrorEntry() throws Exception {
+        XianyuGoodsOrderMapper mapper = mock(XianyuGoodsOrderMapper.class);
+        when(mapper.selectRecentFailed(anyInt())).thenThrow(new RuntimeException("db locked"));
+        when(mapper.countDeliveryFail()).thenThrow(new RuntimeException("db locked"));
+
+        DiagnosticBundleService service = new DiagnosticBundleService();
+        ReflectionTestUtils.setField(service, "version", "9.9.9");
+        ReflectionTestUtils.setField(service, "xianyuGoodsOrderMapper", mapper);
+        byte[] zip = service.buildBundle();
+
+        String summary = "";
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip), StandardCharsets.UTF_8)) {
+            ZipEntry entry;
+            while ((entry = in.getNextEntry()) != null) {
+                if ("summary.json".equals(entry.getName())) {
+                    summary = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            }
+        }
+        assertThat(summary).contains("\"recentFailedOrders\"");
+        assertThat(summary).contains("\"error\" : \"RuntimeException\"");
+        assertThat(summary).contains("\"failedOrders\" : \"error:RuntimeException\"");
     }
 }

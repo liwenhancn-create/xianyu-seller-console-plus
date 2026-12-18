@@ -6,6 +6,15 @@
 
 日期沿用项目历史记录（北京时间），不把标签重建或迁仓日期当作原始发布日期。未记载的日期保持未知；旧版本功能和发布源描述仅反映当时状态。官方发布源在 2026-11-03 随 v3.5.16 迁至 GitHub，此前 Gitee 说明属于历史记录。旧测试记录不表示本轮重新执行或验证真实交易。v3.5 系列的原始实现记录保存在[技术档案](docs/releases/technical-history-v3.5.md)。
 
+# Version 3.5.33
+
+诊断包补充「最近发货失败原因」摘要（Plus 分支）。
+
+- `summary.json` 新增 `recentFailedOrders`：最近最多 10 条发货失败订单（`state=-1`）的时间、账号 ID、订单号/商品 ID（仅末 4 位，其余打码）、失败原因（先脱敏再截断至 300 字）；不含买家昵称、金额与聊天内容。`counts` 新增 `failedOrders` 失败总数。
+- 数据源失败时仅记入 `error` 条目，不影响诊断包生成。
+- 新增 `XianyuGoodsOrderMapper.selectRecentFailed(int limit)`；`DiagnosticBundleServiceTest` 新增 3 项（脱敏/截断、错误降级、掩码工具）。
+- 版本号同步至 3.5.33。
+
 # Version 3.5.32
 
 首次上手清单、国内更新加速与一键诊断包（Plus 分支）。

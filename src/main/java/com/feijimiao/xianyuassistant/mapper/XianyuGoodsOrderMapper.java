@@ -28,6 +28,20 @@ public interface XianyuGoodsOrderMapper {
     /** 订单总数，用于诊断包统计（只读计数，不返回任何订单内容）。 */
     @Select("SELECT COUNT(*) FROM xianyu_goods_order")
     long countAll();
+
+    /** 最近 N 条发货失败订单（state=-1），供诊断包「最近失败原因」摘要使用（不取买家信息与金额）。 */
+    @Select("SELECT id, xianyu_account_id, xy_goods_id, order_id, state, fail_reason, create_time "
+            + "FROM xianyu_goods_order WHERE state = -1 ORDER BY create_time DESC LIMIT #{limit}")
+    @Results({
+            @Result(property = "id", column = "id"),
+            @Result(property = "xianyuAccountId", column = "xianyu_account_id"),
+            @Result(property = "xyGoodsId", column = "xy_goods_id"),
+            @Result(property = "orderId", column = "order_id"),
+            @Result(property = "state", column = "state"),
+            @Result(property = "failReason", column = "fail_reason"),
+            @Result(property = "createTime", column = "create_time")
+    })
+    List<XianyuGoodsOrder> selectRecentFailed(@Param("limit") int limit);
     
     @Delete("DELETE FROM xianyu_goods_order WHERE xianyu_account_id = #{accountId}")
     int deleteByAccountId(@Param("accountId") Long accountId);
