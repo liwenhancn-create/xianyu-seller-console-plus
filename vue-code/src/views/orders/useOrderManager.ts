@@ -245,10 +245,10 @@ export function useOrderManager() {
   const selectedOrderIds = ref<number[]>([])
   const batchConfirming = ref(false)
 
-  // 当前页可批量操作的记录（需有订单ID和账号）
+  // 当前页可批量操作的记录（需有订单ID和账号，且尚未确认发货）
   const selectableOrderIds = computed(() =>
     orderList.value
-      .filter(o => o.orderId && o.xianyuAccountId)
+      .filter(o => o.orderId && o.xianyuAccountId && o.confirmState !== 1)
       .map(o => o.id)
   )
 
@@ -267,7 +267,7 @@ export function useOrderManager() {
     const idx = selectedOrderIds.value.indexOf(id)
     if (idx >= 0) {
       selectedOrderIds.value.splice(idx, 1)
-    } else {
+    } else if (selectableOrderIds.value.includes(id)) {
       selectedOrderIds.value.push(id)
     }
   }
@@ -286,7 +286,7 @@ export function useOrderManager() {
 
   const handleBatchConfirmShipment = async () => {
     const items = orderList.value
-      .filter(o => selectedOrderIds.value.includes(o.id))
+      .filter(o => selectedOrderIds.value.includes(o.id) && o.confirmState !== 1)
       .map(o => ({
         xianyuAccountId: o.xianyuAccountId as number,
         orderId: o.orderId as string

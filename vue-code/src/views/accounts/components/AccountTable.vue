@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
-import { getAccountStatusText, formatTime, accountDisplayName, accountAvatarChar } from '@/utils'
+import { getAccountPresence, formatTime, accountDisplayName, accountAvatarChar } from '@/utils'
 import type { Account } from '@/types'
 
 import IconEdit from '@/components/icons/IconEdit.vue'
@@ -37,8 +37,10 @@ onUnmounted(() => {
   window.removeEventListener('resize', checkScreenSize)
 })
 
-const getStatusColor = (status: number) => {
-  const info = getAccountStatusText(status)
+const presenceOf = (account: Account) => getAccountPresence(account)
+
+const getStatusColor = (account: Account) => {
+  const info = presenceOf(account)
   switch (info.type) {
     case 'success': return 'var(--success-600)'
     case 'warning': return 'var(--warning-600)'
@@ -47,8 +49,8 @@ const getStatusColor = (status: number) => {
   }
 }
 
-const getStatusBg = (status: number) => {
-  const info = getAccountStatusText(status)
+const getStatusBg = (account: Account) => {
+  const info = presenceOf(account)
   switch (info.type) {
     case 'success': return 'var(--success-50)'
     case 'warning': return 'var(--warning-50)'
@@ -90,12 +92,12 @@ const hideImg = (e: Event) => {
         <span
           class="account-card__status"
           :style="{
-            color: getStatusColor(account.status),
-            background: getStatusBg(account.status)
+            color: getStatusColor(account),
+            background: getStatusBg(account)
           }"
         >
-          <component :is="getAccountStatusText(account.status).type === 'success' ? IconCheck : IconAlert" />
-          {{ getAccountStatusText(account.status).text }}
+          <component :is="presenceOf(account).type === 'success' ? IconCheck : IconAlert" />
+          {{ presenceOf(account).text }}
         </span>
       </div>
 
@@ -189,11 +191,11 @@ const hideImg = (e: Event) => {
             <span
               class="status-tag"
               :style="{
-                color: getStatusColor(account.status),
-                background: getStatusBg(account.status)
+                color: getStatusColor(account),
+                background: getStatusBg(account)
               }"
             >
-              {{ getAccountStatusText(account.status).text }}
+              {{ presenceOf(account).text }}
             </span>
           </td>
           <td class="table__td table__td--credit">{{ account.creditScore ?? '-' }}</td>

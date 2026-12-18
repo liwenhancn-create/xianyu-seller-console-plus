@@ -100,7 +100,21 @@ public class SentMessageSaveServiceImpl implements SentMessageSaveService {
             message.setXyGoodsId(xyGoodsId);
             
             // 消息时间
-            message.setMessageTime(System.currentTimeMillis());
+            long now = System.currentTimeMillis();
+            message.setMessageTime(now);
+
+            // 同步通道可能已先把这条自己发出的消息写成普通回执（contentType=1）。
+            // 此时把那条回执升级为带身份标签的本地回执，而不是再插一条，避免同一条消息出现两遍。
+            if (ownUserId != null && text != null && !text.isEmpty()) {
+                Long echoId = chatMessageMapper.selectSelfEchoId(
+                        accountId, sId, text, ownUserId, now - 120_000L, now + 120_000L);
+                if (echoId != null) {
+                    chatMessageMapper.upgradeLocalReply(echoId, contentType, senderUserName, message.getLwp());
+                    log.info("【账号{}】[{}]消息回执升级成功: id={}, cid={}, contentType={}",
+                            accountId, senderUserName, echoId, cid, contentType);
+                    return;
+                }
+            }
             
             // complete_msg字段为NOT NULL，构建一个简单的JSON
             String completeMsg = String.format(

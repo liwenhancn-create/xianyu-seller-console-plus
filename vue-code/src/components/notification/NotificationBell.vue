@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { getNotificationList, markNotificationRead, markAllNotificationsRead } from '@/api/notification'
 import type { NotificationItem } from '@/api/notification'
 import { toast } from '@/utils/toast'
@@ -7,6 +8,8 @@ import IconBell from '@/components/icons/IconBell.vue'
 import IconClose from '@/components/icons/IconClose.vue'
 
 defineOptions({ name: 'NotificationBell' })
+
+const router = useRouter()
 
 const open = ref(false)
 const list = ref<NotificationItem[]>([])
@@ -55,11 +58,32 @@ const toggle = () => {
   if (open.value) void loadList()
 }
 
+/** 按通知标题/内容跳到对应处理页面，点通知不只是一条静态消息 */
+const resolveNotificationRoute = (item: NotificationItem): string | null => {
+  const text = `${item.title || ''} ${item.content || ''}`
+  if (/Cookie|登录|扫码|账号/.test(text)) return '/accounts'
+  if (/风控|告警|监控/.test(text)) return '/monitoring'
+  if (/连接断开|掉线|断连|重连/.test(text)) return '/connection'
+  if (/自动发货失败|发货失败|确认发货|凭证发货/.test(text)) return '/orders'
+  if (/卡密|库存/.test(text)) return '/kami-config'
+  if (/自动评价|评价/.test(text)) return '/reviews'
+  return null
+}
+
 const handleItemClick = async (item: NotificationItem) => {
   if (item.readStatus === 0) {
-    await markNotificationRead(item.id)
-    item.readStatus = 1
-    unread.value = Math.max(0, unread.value - 1)
+    try {
+      await markNotificationRead(item.id)
+      item.readStatus = 1
+      unread.value = Math.max(0, unread.value - 1)
+    } catch (e) {
+      console.error('标记通知已读失败:', e)
+    }
+  }
+  const target = resolveNotificationRoute(item)
+  if (target) {
+    open.value = false
+    void router.push(target)
   }
 }
 

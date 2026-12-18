@@ -24,6 +24,7 @@ import com.feijimiao.xianyuassistant.service.delivery.DeliveryReservation;
 import com.feijimiao.xianyuassistant.service.delivery.DeliveryStrategyResolver;
 import com.feijimiao.xianyuassistant.utils.XianyuApiCallUtils;
 import com.feijimiao.xianyuassistant.adapter.xianyu.XianyuAdapter;
+import com.feijimiao.xianyuassistant.config.ObjectMapperProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -58,7 +59,17 @@ public class OrderServiceImpl implements OrderService {
     @Autowired
     private DeliveryOrderLeaseManager deliveryOrderLeaseManager;
     
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    /**
+     * 使用 Spring 管理的全局 ObjectMapper（已注册 JavaTimeModule），
+     * 不能用 new ObjectMapper()：本地订单详情含 LocalDateTime 字段，
+     * 裸 mapper 序列化会抛 InvalidDefinitionException，导致“获取订单详情失败”。
+     */
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private ObjectMapper mapper() {
+        return objectMapper != null ? objectMapper : ObjectMapperProvider.getSharedMapper();
+    }
     
     @Override
     public String confirmShipment(Long accountId, String orderId) {
@@ -250,7 +261,7 @@ public class OrderServiceImpl implements OrderService {
                 return null;
             }
 
-            String json = objectMapper.writeValueAsString(responseData);
+            String json = mapper().writeValueAsString(responseData);
             log.info("【账号{}】获取订单详情成功: orderId={}", accountId, orderId);
 
             updateOrderDetailFromApi(accountId, orderId, responseData);
@@ -353,7 +364,7 @@ public class OrderServiceImpl implements OrderService {
             result.put("consignTime", order.getConsignTime());
             result.put("totalPrice", order.getTotalPrice());
             result.put("buyNum", order.getBuyNum());
-            return objectMapper.writeValueAsString(result);
+            return mapper().writeValueAsString(result);
         } catch (Exception e) {
             log.error("【账号{}】获取本地订单详情异常: orderId={}, errorType={}",
                     accountId, orderId, e.getClass().getSimpleName());

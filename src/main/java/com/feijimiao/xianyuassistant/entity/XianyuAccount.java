@@ -1,6 +1,7 @@
 package com.feijimiao.xianyuassistant.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -41,6 +42,19 @@ public class XianyuAccount {
      * 账号状态 1:正常，-1:需要手机号验证，-2:需要滑块验证
      */
     private Integer status;
+
+    /** 以下为 /api/account/list 返回时补充的实时连接状态，仅用于统一账号状态展示，不落库 */
+    @TableField(exist = false)
+    private Boolean wsConnected;
+
+    @TableField(exist = false)
+    private Boolean wsReconnecting;
+
+    @TableField(exist = false)
+    private Boolean captchaPending;
+
+    @TableField(exist = false)
+    private Integer cookieStatus;
 
     /**
      * WebSocket自动连接开关 1:允许后台保持连接，0:用户明确停用

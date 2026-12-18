@@ -5,6 +5,7 @@ import com.feijimiao.xianyuassistant.controller.dto.MsgContextReqDTO;
 import com.feijimiao.xianyuassistant.controller.dto.MsgDTO;
 import com.feijimiao.xianyuassistant.entity.XianyuChatMessage;
 import com.feijimiao.xianyuassistant.exception.BusinessException;
+import com.feijimiao.xianyuassistant.mapper.XianyuAccountMapper;
 import com.feijimiao.xianyuassistant.mapper.XianyuChatMessageMapper;
 import com.feijimiao.xianyuassistant.rbac.service.RbacService;
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +30,9 @@ class ChatMessageServiceImplAccountScopeTest {
 
     @Mock
     private XianyuChatMessageMapper chatMessageMapper;
+
+    @Mock
+    private XianyuAccountMapper accountMapper;
 
     @Mock
     private RbacService rbacService;
@@ -77,7 +81,7 @@ class ChatMessageServiceImplAccountScopeTest {
         XianyuChatMessage visible = message(1L);
         XianyuChatMessage invisible = message(2L);
         XianyuChatMessage unowned = message(null);
-        when(chatMessageMapper.findRecentBySId("session-1", 20, 0))
+        when(chatMessageMapper.findRecentBySId("session-1", null, 20, 0))
                 .thenReturn(List.of(visible, invisible, unowned));
         when(rbacService.getVisibleAccountIds(42L)).thenReturn(List.of(1L));
         MsgContextReqDTO request = new MsgContextReqDTO();
@@ -91,7 +95,7 @@ class ChatMessageServiceImplAccountScopeTest {
 
     @Test
     void contextMessagesReturnNoRowsWhenRestrictedUserHasEmptyVisibility() {
-        when(chatMessageMapper.findRecentBySId("session-1", 20, 0))
+        when(chatMessageMapper.findRecentBySId("session-1", null, 20, 0))
                 .thenReturn(List.of(message(1L), message(2L)));
         when(rbacService.getVisibleAccountIds(42L)).thenReturn(List.of());
         MsgContextReqDTO request = new MsgContextReqDTO();

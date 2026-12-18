@@ -4,6 +4,8 @@ import com.feijimiao.xianyuassistant.common.ResultObject;
 import com.feijimiao.xianyuassistant.rbac.annotation.RequirePermission;
 import jakarta.validation.Valid;
 import com.feijimiao.xianyuassistant.entity.XianyuAccount;
+import com.feijimiao.xianyuassistant.entity.XianyuCookie;
+import com.feijimiao.xianyuassistant.mapper.XianyuCookieMapper;
 import com.feijimiao.xianyuassistant.controller.dto.AccountReqDTO;
 import com.feijimiao.xianyuassistant.controller.dto.AddAccountRespDTO;
 import com.feijimiao.xianyuassistant.controller.dto.DeleteAccountReqDTO;
@@ -37,6 +39,9 @@ public class AccountController {
 
     @Autowired
     private WebSocketService webSocketService;
+
+    @Autowired(required = false)
+    private XianyuCookieMapper cookieMapper;
     @Autowired
     private com.feijimiao.xianyuassistant.rbac.service.RbacService rbacService;
 
@@ -67,9 +72,42 @@ public class AccountController {
                     .filter(account -> allowed.contains(account.getId()))
                     .toList();
         }
+        enrichConnectionStatus(accounts);
         GetAccountListRespDTO respDTO = new GetAccountListRespDTO();
         respDTO.setAccounts(accounts);
         return ResultObject.success(respDTO);
+    }
+
+    /**
+     * 给账号列表补充实时连接状态（WebSocket 是否在线、是否重连中/Cookie 状态），
+     * 让「闲鱼账号」页与「连接管理」页、仪表盘使用同一份状态，避免出现“账号页正常、连接页过期”的矛盾。
+     */
+    private void enrichConnectionStatus(List<XianyuAccount> accounts) {
+        if (accounts == null) {
+            return;
+        }
+        for (XianyuAccount account : accounts) {
+            Long id = account.getId();
+            if (id == null) {
+                continue;
+            }
+            try {
+                account.setWsConnected(webSocketService.isConnected(id));
+                account.setWsReconnecting(webSocketService.isReconnecting(id));
+                account.setCaptchaPending(webSocketTokenService.isCaptchaPending(id));
+                if (cookieMapper != null) {
+                    com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<XianyuCookie> q =
+                            new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
+                    q.eq(XianyuCookie::getXianyuAccountId, id)
+                            .orderByDesc(XianyuCookie::getCreatedTime)
+                            .last("LIMIT 1");
+                    XianyuCookie cookie = cookieMapper.selectOne(q);
+                    account.setCookieStatus(cookie != null ? cookie.getCookieStatus() : null);
+                }
+            } catch (Exception e) {
+                log.warn("补充账号连接状态失败: accountId={}, errorType={}", id, e.getClass().getSimpleName());
+            }
+        }
     }
 
     /**

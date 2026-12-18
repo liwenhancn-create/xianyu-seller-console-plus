@@ -20,8 +20,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * 聊天消息服务实现
@@ -112,6 +115,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
                 for (XianyuChatMessage message : messages) {
                     MsgDTO msgDTO = new MsgDTO();
                     msgDTO.setId(message.getId());
+                    msgDTO.setXianyuAccountId(message.getXianyuAccountId());
                     msgDTO.setSId(message.getSId());
                     msgDTO.setContentType(message.getContentType());
                     msgDTO.setMsgContent(message.getMsgContent());
@@ -132,7 +136,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
             
             // 构建响应
             MsgListRespDTO respDTO = new MsgListRespDTO();
-            respDTO.setList(msgDTOList);
+            respDTO.setList(filterSelfEchoDuplicates(msgDTOList));
             respDTO.setTotalCount(totalCount);
             respDTO.setPageNum(pageNum);
             respDTO.setPageSize(pageSize);
@@ -160,7 +164,13 @@ public class ChatMessageServiceImpl implements ChatMessageService {
                 limit = CONTEXT_MESSAGE_LIMIT;
             }
 
-            List<XianyuChatMessage> messages = chatMessageMapper.findRecentBySId(reqDTO.getSid(), limit, offset);
+            // 按账号限定会话：不同账号可能出现相同的会话ID，只按 sid 查会把别的账号的消息混进同一个聊天窗
+            Long accountId = reqDTO.getXianyuAccountId();
+            if (accountId != null) {
+                rbacService.assertAccountVisible(UserContext.getUserId(), accountId);
+            }
+
+            List<XianyuChatMessage> messages = chatMessageMapper.findRecentBySId(reqDTO.getSid(), accountId, limit, offset);
 
             // 会话按 sid 直达，绕过了账号范围切面，这里按当前用户可见账号兜底过滤
             List<Long> visibleAccountIds = rbacService.getVisibleAccountIds(UserContext.getUserId());
@@ -175,6 +185,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
                     }
                     MsgDTO msgDTO = new MsgDTO();
                     msgDTO.setId(message.getId());
+                    msgDTO.setXianyuAccountId(message.getXianyuAccountId());
                     msgDTO.setSId(message.getSId());
                     msgDTO.setContentType(message.getContentType());
                     msgDTO.setMsgContent(message.getMsgContent());
@@ -187,7 +198,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
                 }
             }
             
-            return ResultObject.success(msgDTOList);
+            return ResultObject.success(filterSelfEchoDuplicates(msgDTOList));
             
         } catch (Exception e) {
             log.error("查询上下文消息失败: sid={}", reqDTO.getSid(), e);
@@ -216,9 +227,10 @@ public class ChatMessageServiceImpl implements ChatMessageService {
                 unb = account.getUnb();
             }
 
+            String ownUnb = unb != null ? unb : "";
             int totalCount = chatMessageMapper.countSessions(reqDTO.getXianyuAccountId(), keyword);
             List<Map<String, Object>> rows = chatMessageMapper.findSessions(
-                    reqDTO.getXianyuAccountId(), keyword, pageSize, offset);
+                    reqDTO.getXianyuAccountId(), ownUnb, keyword, pageSize, offset);
 
             List<MsgSessionDTO> sessionList = new ArrayList<>();
             if (rows != null) {
@@ -251,6 +263,78 @@ public class ChatMessageServiceImpl implements ChatMessageService {
             log.error("查询会话列表失败: accountId={}", reqDTO.getXianyuAccountId(), e);
             return ResultObject.failed("查询会话列表失败: " + e.getMessage());
         }
+    }
+
+    /** 本地主动入库的回执类型：AI/自动回复、图片回复、手动回复 */
+    private static final Set<Integer> LOCAL_REPLY_TYPES = Set.of(887, 888, 997, 999);
+
+    /** 自己发出消息的同步回执与本地回执时间差容忍窗口（毫秒） */
+    private static final long ECHO_DEDUP_WINDOW_MS = 120_000L;
+
+    /**
+     * 去掉“自己发出的消息”的同步回执重复项。
+     *
+     * <p>发送后本地会主动写一条带身份标签的回执（888 自动回复 / 999 手动回复等），
+     * 闲鱼同步通道有时还会把自己发出的同一条消息再推一遍（contentType=1、sender=自己的 UNB）。
+     * 这会让聊天窗里同一条消息出现两遍，且普通回执会被误标成买家消息。这里保留带标签的回执，丢弃普通回执。</p>
+     */
+    private List<MsgDTO> filterSelfEchoDuplicates(List<MsgDTO> list) {
+        if (list == null || list.size() < 2) {
+            return list;
+        }
+        Map<Long, String> unbCache = new HashMap<>();
+        List<MsgDTO> result = new ArrayList<>(list.size());
+        for (MsgDTO current : list) {
+            if (isSelfEcho(current, unbCache) && hasLocalReplyTwin(current, list)) {
+                log.info("过滤自己发出消息的同步回执重复项: id={}, sid={}, type={}",
+                        current.getId(), current.getSId(), current.getContentType());
+                continue;
+            }
+            result.add(current);
+        }
+        return result;
+    }
+
+    private boolean isSelfEcho(MsgDTO msg, Map<Long, String> unbCache) {
+        if (msg == null || !Objects.equals(msg.getContentType(), 1)) {
+            return false;
+        }
+        if (msg.getSenderUserId() == null || msg.getXianyuAccountId() == null) {
+            return false;
+        }
+        String unb = unbCache.computeIfAbsent(msg.getXianyuAccountId(), id -> {
+            if (accountMapper == null) {
+                return "";
+            }
+            XianyuAccount account = accountMapper.selectById(id);
+            return account != null && account.getUnb() != null ? account.getUnb() : "";
+        });
+        return !unb.isEmpty() && unb.equals(msg.getSenderUserId());
+    }
+
+    private boolean hasLocalReplyTwin(MsgDTO echo, List<MsgDTO> list) {
+        if (echo.getMsgContent() == null || echo.getMessageTime() == null) {
+            return false;
+        }
+        String content = echo.getMsgContent().trim();
+        for (MsgDTO other : list) {
+            if (other == echo || other.getId() != null && other.getId().equals(echo.getId())) {
+                continue;
+            }
+            if (other.getContentType() == null || !LOCAL_REPLY_TYPES.contains(other.getContentType())) {
+                continue;
+            }
+            if (!Objects.equals(other.getSId(), echo.getSId()) || other.getMessageTime() == null) {
+                continue;
+            }
+            if (Math.abs(other.getMessageTime() - echo.getMessageTime()) > ECHO_DEDUP_WINDOW_MS) {
+                continue;
+            }
+            if (other.getMsgContent() != null && other.getMsgContent().trim().equals(content)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String asString(Object value) {

@@ -12,6 +12,11 @@ public class MsgDTO {
      * 消息ID
      */
     private Long id;
+
+    /**
+     * 所属闲鱼账号ID（用于前端判断消息方向 / 服务端去重）
+     */
+    private Long xianyuAccountId;
     
     /**
      * 消息聊天框id

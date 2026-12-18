@@ -41,7 +41,7 @@ import java.util.Map;
 @RequestMapping("/api/system")
 public class SystemController {
 
-    @Value("${app.version:3.5.36}")
+    @Value("${app.version:3.5.37}")
     private String currentVersion;
 
     @Autowired

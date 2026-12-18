@@ -178,11 +178,16 @@ const handleCreate = async () => {
     toast.warning('请先选择账号')
     return
   }
+  const aliasName = createForm.value.aliasName.trim()
+  if (!aliasName) {
+    toast.warning('请输入卡密仓库名称')
+    return
+  }
   createLoading.value = true
   try {
     const res = await saveKamiConfig({
       xianyuAccountId: selectedAccountId.value,
-      aliasName: createForm.value.aliasName || '未命名'
+      aliasName
     })
     if (res.code === 200) {
       toast.success('创建成功')
@@ -741,13 +746,13 @@ onMounted(async () => {
             </div>
             <div class="modal-body">
               <div class="form-row">
-                <label class="form-label">别名</label>
-                <input v-model="createForm.aliasName" class="form-input" placeholder="请输入别名" maxlength="50" />
+                <label class="form-label">仓库名称</label>
+                <input v-model="createForm.aliasName" class="form-input" placeholder="请输入卡密仓库名称" maxlength="50" />
               </div>
             </div>
             <div class="modal-footer">
               <button class="btn btn-secondary" @click="showCreateDialog = false">取消</button>
-              <button class="btn btn-primary" :class="{ 'is-loading': createLoading }" :disabled="createLoading" @click="handleCreate">确定</button>
+              <button class="btn btn-primary" :class="{ 'is-loading': createLoading }" :disabled="createLoading || !createForm.aliasName.trim()" @click="handleCreate">确定</button>
             </div>
           </div>
         </div>

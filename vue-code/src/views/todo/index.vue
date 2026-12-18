@@ -28,6 +28,26 @@ const { restart: startAutoRefresh, stop: stopAutoRefresh } = useVisibilityPollin
 onMounted(() => { void load() })
 onUnmounted(() => { stopAutoRefresh() })
 
+let defaultTabApplied = false
+
+const pickDefaultTab = () => {
+  if (!overview.value) return
+  const counts: Record<string, number> = {
+    pendingShipment: overview.value.summary.pendingShipmentCount,
+    pendingReply: overview.value.summary.pendingReplyCount,
+    pendingReview: overview.value.summary.pendingReviewCount,
+    pendingEvaluation: overview.value.summary.pendingEvaluationCount
+  }
+  // 首次进入默认停在待发货但数量为 0 时，自动切到数量最多的分类，避免一屏空白
+  if (!defaultTabApplied) {
+    defaultTabApplied = true
+    if ((counts[activeType.value] || 0) === 0) {
+      const best = [...tabs].sort((a, b) => (counts[b.key] || 0) - (counts[a.key] || 0))[0]
+      if (best && (counts[best.key] || 0) > 0) activeType.value = best.key
+    }
+  }
+}
+
 const load = async () => {
   loading.value = true
   loadError.value = ''
@@ -35,6 +55,7 @@ const load = async () => {
     const res = await getTodoOverview(50)
     if ((res.code === 200 || res.code === 0) && res.data) {
       overview.value = res.data
+      pickDefaultTab()
     } else {
       overview.value = null
       loadError.value = res.msg || '加载待办中心失败'
@@ -57,15 +78,27 @@ const tabs = [
   { key: 'pendingEvaluation' as const, label: '自动评价待确认', icon: IconShoppingBag, color: 'var(--purple-500)' }
 ]
 
+const parseTimeValue = (t?: string | null): number => {
+  if (!t) return Number.POSITIVE_INFINITY
+  const trimmed = t.trim()
+  if (/^\d{13}$/.test(trimmed)) return Number(trimmed)
+  if (/^\d{10}$/.test(trimmed)) return Number(trimmed) * 1000
+  const ms = Date.parse(trimmed.replace(' ', 'T'))
+  return Number.isNaN(ms) ? Number.POSITIVE_INFINITY : ms
+}
+
 const activeList = computed<TodoItem[]>(() => {
   if (!overview.value) return []
+  let list: TodoItem[] = []
   switch (activeType.value) {
-    case 'pendingShipment': return overview.value.pendingShipment
-    case 'pendingReply': return overview.value.pendingReply
-    case 'pendingReview': return overview.value.pendingReview
-    case 'pendingEvaluation': return overview.value.pendingEvaluation
-    default: return []
+    case 'pendingShipment': list = overview.value.pendingShipment; break
+    case 'pendingReply': list = overview.value.pendingReply; break
+    case 'pendingReview': list = overview.value.pendingReview; break
+    case 'pendingEvaluation': list = overview.value.pendingEvaluation; break
+    default: list = []
   }
+  // 等待时间最久的排最上面；没有时间的排最后
+  return [...list].sort((a, b) => parseTimeValue(a.time) - parseTimeValue(b.time))
 })
 
 const countFor = (key: string): number => {

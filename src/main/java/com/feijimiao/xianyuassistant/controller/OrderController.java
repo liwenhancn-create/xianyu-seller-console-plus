@@ -213,9 +213,11 @@ public class OrderController {
         }
         if (detail != null) {
             return ResultObject.success(detail);
-        } else {
-            return ResultObject.failed("获取订单详情失败");
         }
+        if (fromServer) {
+            return ResultObject.failed("未能从闲鱼拉取订单详情：账号可能未登录或登录已失效，请先到「闲鱼账号」页刷新登录状态后重试");
+        }
+        return ResultObject.failed("本地没有这条订单的详情记录，可双击该记录尝试从闲鱼重新拉取");
     }
 
     @PostMapping("/pendingOrders")

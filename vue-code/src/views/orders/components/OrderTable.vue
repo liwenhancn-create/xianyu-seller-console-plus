@@ -182,6 +182,7 @@ const getConfirmBg = (state: number) => {
           <input
             type="checkbox"
             :checked="isSelected(order.id)"
+            :disabled="order.confirmState === 1"
             @change="emit('toggleSelect', order.id)"
           />
           <span class="checkbox__box"></span>
@@ -248,7 +249,7 @@ const getConfirmBg = (state: number) => {
           <span class="detail-tooltip">单击查询本地，双击查询闲鱼服务器</span>
         </button>
         <button
-          v-if="order.orderId"
+          v-if="order.orderId && order.confirmState !== 1"
           class="order-card__action order-card__action--ship"
           :class="{ 'order-card__action--loading': order.confirming }"
           @click="emit('confirmShipment', order)"
@@ -298,6 +299,7 @@ const getConfirmBg = (state: number) => {
               <input
                 type="checkbox"
                 :checked="isSelected(order.id)"
+                :disabled="order.confirmState === 1"
                 @change="emit('toggleSelect', order.id)"
               />
               <span class="checkbox__box"></span>
@@ -358,7 +360,7 @@ const getConfirmBg = (state: number) => {
               <span class="detail-tooltip">单击查询本地，双击查询闲鱼服务器</span>
             </button>
             <button
-              v-if="order.orderId"
+              v-if="order.orderId && order.confirmState !== 1"
               class="table__action table__action--ship"
               :class="{ 'table__action--loading': order.confirming }"
               @click="emit('confirmShipment', order)"

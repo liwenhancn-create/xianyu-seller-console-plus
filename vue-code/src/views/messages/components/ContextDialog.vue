@@ -81,7 +81,12 @@ const loadContext = async (append = false) => {
     const limit = 20
     const offset = append ? messages.value.length : 0
     
-    const res = await getContextMessages({ sid: props.sid, limit, offset })
+    const res = await getContextMessages({
+      sid: props.sid,
+      xianyuAccountId: props.xianyuAccountId,
+      limit,
+      offset
+    })
     const msgList = res?.data || []
     const newMessages = Array.isArray(msgList) ? msgList : []
     
@@ -149,7 +154,12 @@ const stopRefresh = () => {
 const refreshMessages = async () => {
   if (!props.sid) return
   try {
-    const res = await getContextMessages({ sid: props.sid, limit: 20, offset: 0 })
+    const res = await getContextMessages({
+      sid: props.sid,
+      xianyuAccountId: props.xianyuAccountId,
+      limit: 20,
+      offset: 0
+    })
     const msgList = res?.data || []
     const latest = Array.isArray(msgList) ? msgList.slice().reverse() : []
     if (latest.length === 0) return

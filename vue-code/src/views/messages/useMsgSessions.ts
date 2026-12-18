@@ -109,7 +109,11 @@ export function useMsgSessions(selectedAccountId: { value: number | null }) {
   const loadContext = async (sid: string) => {
     contextLoading.value = true
     try {
-      const response = await getContextMessages({ sid, limit: 50 })
+      const response = await getContextMessages({
+        sid,
+        xianyuAccountId: selectedAccountId.value ?? undefined,
+        limit: 50
+      })
       if (response.code === 0 || response.code === 200) {
         contextMessages.value = sortByTimeAsc((response.data as ChatMessage[]) || [])
       } else {

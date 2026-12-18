@@ -396,9 +396,9 @@
 }
 
 .ad__only-on-sale-btn--active {
-  background: var(--d-text-primary);
-  color: var(--glass-bg-soft);
-  border-color: var(--d-text-primary);
+  background: var(--brand-600);
+  color: #fff;
+  border-color: var(--brand-600);
 }
 
 /* --- Batch Mode --- */
@@ -1269,11 +1269,41 @@
   align-items: center;
   gap: var(--d-space-3);
   margin-top: var(--d-space-4);
+  flex-wrap: wrap;
+}
+
+.ad__save-state {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--d-text-tertiary);
+}
+
+.ad__save-state--dirty {
+  color: var(--warning-700, #b45309);
 }
 
 .ad__save-time {
   font-size: 12px;
   color: var(--d-text-tertiary);
+}
+
+.ad__batch-hint {
+  margin-left: 6px;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--d-text-tertiary);
+}
+
+.ad__kami-empty-warn {
+  margin-top: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--warning-700, #b45309);
+  background: color-mix(in srgb, var(--warning-500, #f59e0b) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warning-500, #f59e0b) 35%, transparent);
+  border-radius: var(--radius-sm, 8px);
 }
 
 /* --- API Hint Panel --- */
@@ -1705,9 +1735,9 @@
 }
 
 .ad__page-btn--active {
-  color: var(--glass-bg-soft);
-  background: var(--d-text-primary);
-  border-color: var(--d-text-primary);
+  color: #fff;
+  background: var(--brand-600);
+  border-color: var(--brand-600);
 }
 
 .ad__page-btn--disabled {

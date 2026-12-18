@@ -72,6 +72,27 @@ export function getAccountStatusText(status: number): { text: string; type: stri
   return statusMap[status] || { text: '未知', type: 'info' }
 }
 
+/**
+ * 账号统一状态：闲鱼账号页、连接管理页、仪表盘必须口径一致。
+ * 优先级：风控验证 > Cookie 过期/失效 > WebSocket 在线 > 验证中/重连中 > 已停用 > 离线。
+ */
+export function getAccountPresence(account: Account): { text: string; type: 'success' | 'warning' | 'danger' | 'info' } {
+  if (account.status === -1) return { text: '需要手机号验证', type: 'warning' }
+  if (account.status === -2) return { text: '需要滑块验证', type: 'warning' }
+  if (account.cookieStatus === 2) return { text: '登录已过期', type: 'danger' }
+  if (account.cookieStatus === 3) return { text: '登录已失效', type: 'danger' }
+  if (account.wsConnected) return { text: '在线', type: 'success' }
+  if (account.captchaPending) return { text: '等待人工验证', type: 'warning' }
+  if (account.wsReconnecting) return { text: '自动重连中', type: 'warning' }
+  if (account.websocketEnabled === 0) return { text: '已停用', type: 'info' }
+  if (account.cookieStatus === undefined && account.wsConnected === undefined) {
+    const legacy = getAccountStatusText(account.status)
+    const type = legacy.type === 'success' || legacy.type === 'warning' || legacy.type === 'danger' ? legacy.type : 'info'
+    return { text: legacy.text, type }
+  }
+  return { text: '离线', type: 'danger' }
+}
+
 export function debounce<T extends (...args: never[]) => unknown>(
   func: T,
   wait: number

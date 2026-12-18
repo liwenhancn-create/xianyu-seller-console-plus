@@ -32,6 +32,15 @@ public class ObjectMapperProvider {
     @Bean
     @Primary
     public ObjectMapper objectMapper() {
+        ObjectMapper mapper = buildMapper();
+        SHARED_MAPPER = mapper;
+        return mapper;
+    }
+
+    /**
+     * 构建统一配置的 ObjectMapper：注册 JavaTimeModule 并统一日期格式为 yyyy-MM-dd HH:mm:ss。
+     */
+    private static ObjectMapper buildMapper() {
         ObjectMapper mapper = new ObjectMapper();
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern(DATETIME_FORMAT);
         mapper.registerModule(new JavaTimeModule());
@@ -42,7 +51,6 @@ public class ObjectMapperProvider {
         // 关闭时间戳输出，否则 LocalDateTime/Instant 会序列化成数组或数字而非字符串。
         mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         mapper.findAndRegisterModules();
-        SHARED_MAPPER = mapper;
         return mapper;
     }
 
@@ -54,9 +62,7 @@ public class ObjectMapperProvider {
         if (SHARED_MAPPER != null) {
             return SHARED_MAPPER;
         }
-        // 兜底：返回一个基础配置的实例
-        ObjectMapper fallback = new ObjectMapper();
-        fallback.findAndRegisterModules();
-        return fallback;
+        // 兜底：与 Spring 管理的实例保持同一套日期序列化配置，避免 LocalDateTime 序列化失败
+        return buildMapper();
     }
 }

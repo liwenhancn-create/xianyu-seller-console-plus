@@ -48,13 +48,19 @@ export function getMessageList(data: {
 // 根据会话ID获取上下文消息
 export function getContextMessages(data: {
   sid: string;
+  xianyuAccountId?: number;
   limit?: number;
   offset?: number;
 }) {
   return request<ChatMessage[]>({
     url: '/msg/context',
     method: 'POST',
-    data: { sid: data.sid, limit: data.limit || 20, offset: data.offset || 0 }
+    data: {
+      sid: data.sid,
+      xianyuAccountId: data.xianyuAccountId,
+      limit: data.limit || 20,
+      offset: data.offset || 0
+    }
   });
 }
 

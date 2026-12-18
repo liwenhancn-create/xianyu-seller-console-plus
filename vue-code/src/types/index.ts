@@ -32,6 +32,12 @@ export interface Account {
   followers?: number | null
   following?: number | null
   status: number
+  /** 以下实时状态由 /api/account/list 补充返回 */
+  wsConnected?: boolean
+  wsReconnecting?: boolean
+  captchaPending?: boolean
+  cookieStatus?: number
+  websocketEnabled?: number
   createdTime: string
   updatedTime: string
 }

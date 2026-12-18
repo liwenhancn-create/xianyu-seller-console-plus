@@ -16,6 +16,11 @@ public class MsgContextReqDTO {
     private String sid;
     
     /**
+     * 闲鱼账号ID（可选；传入后只返回该账号下的会话消息，避免多账号共用会话ID时串消息）
+     */
+    private Long xianyuAccountId;
+
+    /**
      * 限制条数（默认20）
      */
     private Integer limit;

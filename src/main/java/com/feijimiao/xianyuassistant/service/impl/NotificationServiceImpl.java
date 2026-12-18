@@ -52,9 +52,18 @@ public class NotificationServiceImpl implements NotificationService {
         saveNotification(title, content, notifyType, level, currentUserId, accountId, 0);
     }
 
+    /** 相同内容通知的去重窗口：窗口内只保留一条，避免同一告警反复触发刷屏 */
+    private static final long DUPLICATE_WINDOW_HOURS = 24L;
+
     private void saveNotification(String title, String content, String notifyType, String level,
                                   Long recipientUserId, Long accountId, Integer broadcast) {
         try {
+            String since = java.time.LocalDateTime.now().minusHours(DUPLICATE_WINDOW_HOURS)
+                    .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            if (notificationMapper.countRecentDuplicate(title, content, notifyType, since) > 0) {
+                log.info("跳过重复站内通知: title={}, notifyType={}", title, notifyType);
+                return;
+            }
             XianyuNotification notification = new XianyuNotification();
             notification.setTitle(title);
             notification.setContent(content);

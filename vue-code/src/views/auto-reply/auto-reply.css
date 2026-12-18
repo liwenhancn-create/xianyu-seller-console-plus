@@ -381,9 +381,9 @@
 }
 
 .ar__only-on-sale-btn--active {
-  background: var(--d-text-primary);
-  color: var(--glass-bg-soft);
-  border-color: var(--d-text-primary);
+  background: var(--brand-600);
+  color: #fff;
+  border-color: var(--brand-600);
 }
 
 .ar__goods-item--offline {

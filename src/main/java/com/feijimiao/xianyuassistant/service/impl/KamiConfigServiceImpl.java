@@ -94,8 +94,17 @@ public class KamiConfigServiceImpl implements KamiConfigService {
                 config.setTotalCount(0);
                 config.setUsedCount(0);
             }
-            if (reqDTO.getAliasName() != null) {
-                config.setAliasName(reqDTO.getAliasName());
+            String aliasName = reqDTO.getAliasName();
+            if (reqDTO.getId() == null || aliasName != null) {
+                if (aliasName == null || aliasName.trim().isEmpty()) {
+                    return ResultObject.failed("卡密仓库名称不能为空");
+                }
+                if (aliasName.trim().length() > 50) {
+                    return ResultObject.failed("卡密仓库名称不能超过50个字");
+                }
+            }
+            if (aliasName != null) {
+                config.setAliasName(aliasName.trim());
             }
             if (reqDTO.getAlertEnabled() != null) {
                 config.setAlertEnabled(reqDTO.getAlertEnabled());

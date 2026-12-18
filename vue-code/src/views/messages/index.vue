@@ -439,9 +439,12 @@ const checkScreenSize = () => {
                       class="ms__bubble-row"
                       :class="{ 'ms__bubble-row--own': isOwnMessage(m) }"
                     >
-                      <div class="ms__bubble">
-                        <span class="ms__bubble-text">{{ m.msgContent || '（图片/系统消息）' }}</span>
-                        <span class="ms__bubble-time">{{ formatMessageTime(m.messageTime) }}</span>
+                      <div class="ms__bubble-wrap">
+                        <span class="ms__bubble-meta">{{ isOwnMessage(m) ? '我' : (m.senderUserName || '买家') }}</span>
+                        <div class="ms__bubble">
+                          <span class="ms__bubble-text">{{ m.msgContent || '（图片/系统消息）' }}</span>
+                          <span class="ms__bubble-time">{{ formatMessageTime(m.messageTime) }}</span>
+                        </div>
                       </div>
                     </div>
                     <div v-if="contextMessages.length === 0" class="ms__empty">
@@ -745,9 +748,12 @@ const checkScreenSize = () => {
               class="ms__bubble-row"
               :class="{ 'ms__bubble-row--own': isOwnMessage(m) }"
             >
-              <div class="ms__bubble">
-                <span class="ms__bubble-text">{{ m.msgContent || '（图片/系统消息）' }}</span>
-                <span class="ms__bubble-time">{{ formatMessageTime(m.messageTime) }}</span>
+              <div class="ms__bubble-wrap">
+                <span class="ms__bubble-meta">{{ isOwnMessage(m) ? '我' : (m.senderUserName || '买家') }}</span>
+                <div class="ms__bubble">
+                  <span class="ms__bubble-text">{{ m.msgContent || '（图片/系统消息）' }}</span>
+                  <span class="ms__bubble-time">{{ formatMessageTime(m.messageTime) }}</span>
+                </div>
               </div>
             </div>
             <div v-if="contextMessages.length === 0" class="ms__empty">

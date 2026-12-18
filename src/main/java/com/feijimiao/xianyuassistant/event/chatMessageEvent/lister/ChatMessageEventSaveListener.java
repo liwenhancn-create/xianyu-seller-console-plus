@@ -1,8 +1,10 @@
 package com.feijimiao.xianyuassistant.event.chatMessageEvent.lister;
 
+import com.feijimiao.xianyuassistant.entity.XianyuAccount;
 import com.feijimiao.xianyuassistant.entity.XianyuChatMessage;
 import com.feijimiao.xianyuassistant.event.chatMessageEvent.ChatMessageData;
 import com.feijimiao.xianyuassistant.event.chatMessageEvent.ChatMessageReceivedEvent;
+import com.feijimiao.xianyuassistant.mapper.XianyuAccountMapper;
 import com.feijimiao.xianyuassistant.mapper.XianyuChatMessageMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +33,9 @@ public class ChatMessageEventSaveListener {
     
     @Autowired
     private XianyuChatMessageMapper chatMessageMapper;
+
+    @Autowired
+    private XianyuAccountMapper accountMapper;
     
     /**
      * 处理聊天消息接收事件 - 保存消息到数据库
@@ -61,6 +66,15 @@ public class ChatMessageEventSaveListener {
                 return;
             }
             
+            // 自己发出的消息同步回执去重：
+            // 本地主动入库的回执（888 自动回复 / 999 手动回复等）已经记录了这条消息，
+            // 闲鱼同步通道再推一遍的普通消息（contentType=1、sender=自己的 UNB）直接跳过，避免聊天窗里重复两遍。
+            if (isSelfEchoOfLocalReply(message)) {
+                log.info("【账号{}】[SaveListener]自己发出消息的同步回执已有本地记录，跳过保存: pnmId={}",
+                        message.getXianyuAccountId(), message.getPnmId());
+                return;
+            }
+
             // 保存消息到数据库
             int result = chatMessageMapper.insert(message);
             
@@ -81,6 +95,34 @@ public class ChatMessageEventSaveListener {
                 log.error("【账号{}】[SaveListener]异步保存消息异常: pnmId={}, error={}", 
                         message.getXianyuAccountId(), message.getPnmId(), e.getMessage(), e);
             }
+        }
+    }
+
+    /**
+     * 判断当前同步消息是否为自己发出消息的普通回执，且已有内容相同的本地回执（时间差 2 分钟内）。
+     */
+    private boolean isSelfEchoOfLocalReply(XianyuChatMessage message) {
+        try {
+            if (!Integer.valueOf(1).equals(message.getContentType())
+                    || message.getXianyuAccountId() == null
+                    || message.getSId() == null
+                    || message.getMsgContent() == null
+                    || message.getMessageTime() == null
+                    || message.getSenderUserId() == null) {
+                return false;
+            }
+            XianyuAccount account = accountMapper.selectById(message.getXianyuAccountId());
+            if (account == null || account.getUnb() == null || !account.getUnb().equals(message.getSenderUserId())) {
+                return false;
+            }
+            long time = message.getMessageTime();
+            return chatMessageMapper.countLocalReplyTwin(
+                    message.getXianyuAccountId(), message.getSId(), message.getMsgContent(),
+                    time - 120_000L, time + 120_000L) > 0;
+        } catch (Exception e) {
+            log.warn("【账号{}】[SaveListener]同步回执去重检查失败，按原逻辑保存: pnmId={}",
+                    message.getXianyuAccountId(), message.getPnmId());
+            return false;
         }
     }
 }

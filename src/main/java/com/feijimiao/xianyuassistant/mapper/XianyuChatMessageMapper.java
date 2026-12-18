@@ -141,11 +141,57 @@ public interface XianyuChatMessageMapper {
      * @param offset 偏移量
      * @return 消息列表
      */
-    @Select("SELECT * FROM xianyu_chat_message " +
+    @Select("<script>" +
+            "SELECT * FROM xianyu_chat_message " +
             "WHERE s_id = #{sId} " +
-            "ORDER BY message_time DESC " +
-            "LIMIT #{limit} OFFSET #{offset}")
-    List<XianyuChatMessage> findRecentBySId(@Param("sId") String sId, @Param("limit") int limit, @Param("offset") int offset);
+            "<if test='accountId != null'>AND xianyu_account_id = #{accountId} </if>" +
+            "ORDER BY message_time DESC, id DESC " +
+            "LIMIT #{limit} OFFSET #{offset}" +
+            "</script>")
+    List<XianyuChatMessage> findRecentBySId(@Param("sId") String sId,
+                                             @Param("accountId") Long accountId,
+                                             @Param("limit") int limit,
+                                             @Param("offset") int offset);
+
+    /**
+     * 查询与本地回执（887/888/997/999）内容相同、时间相近的“自己发出的”普通消息回执。
+     * 闲鱼会把自己发出的消息通过同步通道再推一遍（contentType=1、sender=自己的 UNB），
+     * 与主动入库的本地回执构成重复，需要去重。
+     */
+    @Select("SELECT COUNT(1) FROM xianyu_chat_message " +
+            "WHERE xianyu_account_id = #{accountId} AND s_id = #{sId} AND msg_content = #{content} " +
+            "AND content_type IN (887, 888, 997, 999) " +
+            "AND message_time BETWEEN #{from} AND #{to}")
+    int countLocalReplyTwin(@Param("accountId") Long accountId,
+                            @Param("sId") String sId,
+                            @Param("content") String content,
+                            @Param("from") long from,
+                            @Param("to") long to);
+
+    /**
+     * 查找自己发出消息在同步通道留下的普通消息回执（contentType=1）主键。
+     */
+    @Select("SELECT id FROM xianyu_chat_message " +
+            "WHERE xianyu_account_id = #{accountId} AND s_id = #{sId} AND msg_content = #{content} " +
+            "AND content_type = 1 AND sender_user_id = #{ownUserId} " +
+            "AND message_time BETWEEN #{from} AND #{to} " +
+            "ORDER BY id DESC LIMIT 1")
+    Long selectSelfEchoId(@Param("accountId") Long accountId,
+                          @Param("sId") String sId,
+                          @Param("content") String content,
+                          @Param("ownUserId") String ownUserId,
+                          @Param("from") long from,
+                          @Param("to") long to);
+
+    /**
+     * 把同步通道回执升级为带身份标签的本地回执（AI回复/手动回复等），避免同一条消息出现两遍。
+     */
+    @Update("UPDATE xianyu_chat_message SET content_type = #{contentType}, " +
+            "sender_user_name = #{senderUserName}, lwp = #{lwp} WHERE id = #{id}")
+    int upgradeLocalReply(@Param("id") Long id,
+                          @Param("contentType") int contentType,
+                          @Param("senderUserName") String senderUserName,
+                          @Param("lwp") String lwp);
 
     /**
      * 咨询商品排行（按买家消息数降序，按账号范围过滤）
@@ -168,8 +214,14 @@ public interface XianyuChatMessageMapper {
      */
     @Select("<script>" +
             "SELECT m.s_id AS sid, " +
-            "       m.sender_user_name AS buyerName, " +
-            "       m.sender_user_id AS buyerUserId, " +
+            "       COALESCE((SELECT b.sender_user_name FROM xianyu_chat_message b " +
+            "                 WHERE b.xianyu_account_id = #{accountId} AND b.s_id = m.s_id " +
+            "                   AND b.sender_user_id != #{ownUnb} AND b.content_type IN (1, 2, 887, 888, 997, 999) " +
+            "                 ORDER BY b.id DESC LIMIT 1), m.sender_user_name) AS buyerName, " +
+            "       COALESCE((SELECT b.sender_user_id FROM xianyu_chat_message b " +
+            "                 WHERE b.xianyu_account_id = #{accountId} AND b.s_id = m.s_id " +
+            "                   AND b.sender_user_id != #{ownUnb} AND b.content_type IN (1, 2, 887, 888, 997, 999) " +
+            "                 ORDER BY b.id DESC LIMIT 1), m.sender_user_id) AS buyerUserId, " +
             "       m.xy_goods_id AS xyGoodsId, " +
             "       m.msg_content AS lastContent, " +
             "       m.message_time AS lastTime, " +
@@ -179,16 +231,18 @@ public interface XianyuChatMessageMapper {
             "  SELECT s_id, MAX(id) AS max_id, COUNT(*) AS msg_count " +
             "  FROM xianyu_chat_message " +
             "  WHERE xianyu_account_id = #{accountId} " +
+            "  AND content_type IN (1, 2, 887, 888, 997, 999) " +
             "  <if test='keyword != null and keyword != \"\"'>" +
             "  AND (sender_user_name LIKE '%' || #{keyword} || '%' OR msg_content LIKE '%' || #{keyword} || '%') " +
             "  </if>" +
             "  GROUP BY s_id" +
             ") c ON m.id = c.max_id " +
             "WHERE m.xianyu_account_id = #{accountId} " +
-            "ORDER BY m.message_time DESC " +
+            "ORDER BY m.message_time DESC, m.id DESC " +
             "LIMIT #{limit} OFFSET #{offset}" +
             "</script>")
     List<java.util.Map<String, Object>> findSessions(@Param("accountId") Long accountId,
+                                                     @Param("ownUnb") String ownUnb,
                                                      @Param("keyword") String keyword,
                                                      @Param("limit") int limit,
                                                      @Param("offset") int offset);
@@ -204,6 +258,7 @@ public interface XianyuChatMessageMapper {
             "SELECT COUNT(*) FROM (" +
             "  SELECT s_id FROM xianyu_chat_message " +
             "  WHERE xianyu_account_id = #{accountId} " +
+            "  AND content_type IN (1, 2, 887, 888, 997, 999) " +
             "  <if test='keyword != null and keyword != \"\"'>" +
             "  AND (sender_user_name LIKE '%' || #{keyword} || '%' OR msg_content LIKE '%' || #{keyword} || '%') " +
             "  </if>" +

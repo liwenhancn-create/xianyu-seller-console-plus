@@ -105,6 +105,19 @@ export function useAutoDelivery() {
 
   const kamiConfigOptions = ref<KamiConfig[]>([])
 
+  /** 已保存表单快照：用于提示“有未保存的修改”并避免保存按钮状态含糊 */
+  const savedSnapshot = ref('')
+  const buildConfigSnapshot = () => JSON.stringify({
+    deliveryMode: configForm.value.deliveryMode,
+    autoDeliveryContent: configForm.value.autoDeliveryContent,
+    kamiConfigIds: configForm.value.kamiConfigIds,
+    kamiDeliveryTemplate: configForm.value.kamiDeliveryTemplate,
+    autoDeliveryImageUrl: configForm.value.autoDeliveryImageUrl,
+    deliveryTemplateId: configForm.value.deliveryTemplateId,
+    autoConfirmShipment: configForm.value.autoConfirmShipment
+  })
+  const isDirty = computed(() => buildConfigSnapshot() !== savedSnapshot.value)
+
   const selectedKamiConfigId = computed({
     get: () => configForm.value.kamiConfigIds || '',
     set: (val: string) => { configForm.value.kamiConfigIds = val }
@@ -627,9 +640,11 @@ export function useAutoDelivery() {
       } else {
         throw new Error(response.msg || '获取配置失败')
       }
+      savedSnapshot.value = buildConfigSnapshot()
     } catch (error) {
       console.error('加载配置失败:', error)
       currentConfig.value = null
+      savedSnapshot.value = buildConfigSnapshot()
     }
   }
 
@@ -646,6 +661,16 @@ export function useAutoDelivery() {
     if (configForm.value.deliveryMode === 2 && !configForm.value.deliveryTemplateId && !configForm.value.kamiConfigIds) {
       showInfo('请绑定卡密配置')
       return
+    }
+    if (configForm.value.deliveryMode === 2 && configForm.value.kamiConfigIds) {
+      const boundIds = String(configForm.value.kamiConfigIds).split(',').map(id => id.trim()).filter(Boolean)
+      for (const id of boundIds) {
+        const chosen = kamiConfigOptions.value.find(opt => String(opt.id) === id)
+        if (chosen && Number(chosen.availableCount || 0) <= 0) {
+          showError(`卡密仓库「${chosen.aliasName || '未命名'}」当前没有可用卡密，补充库存或更换仓库后才能保存`)
+          return
+        }
+      }
     }
 
     saving.value = true
@@ -673,6 +698,7 @@ export function useAutoDelivery() {
       if (response.code === 0 || response.code === 200) {
         showSuccess('保存配置成功')
         currentConfig.value = response.data || null
+        savedSnapshot.value = buildConfigSnapshot()
         if (hasMultipleSku.value) {
           await loadAllSkuConfigs()
         }
@@ -681,6 +707,7 @@ export function useAutoDelivery() {
       }
     } catch (error) {
       console.error('保存配置失败:', error)
+      showError((error as Error)?.message || '保存配置失败')
     } finally {
       saving.value = false
     }
@@ -1110,6 +1137,7 @@ export function useAutoDelivery() {
     goodsList,
     selectedGoods,
     currentConfig,
+    isDirty,
     deliveryRules,
     deliveryRulesLoading,
     deliveryRulesSaving,

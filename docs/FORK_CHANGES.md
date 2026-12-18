@@ -197,3 +197,15 @@ Token 接口失败时，上游日志只有：
 - **契约测试**：新增 `src/test/.../controller/ControllerErrorDisclosureTest.java`，扫描控制器源码，泛化 catch 中把 `getMessage()/getLocalizedMessage()` 用于 `return/failed/addFailItem/setMessage/sendError/getWriter/setStatus` 即失败；同时禁 `printStackTrace`。CI 的 `mvn test` 与 release preflight 自动执行。
 - **测试修正**：`AccountControllerTest` 补齐 `webSocketTokenService/cookieRefreshService/tokenRefreshService` 三个 mock（原代码该 NPE 被 catch 吞掉）。
 - 版本 3.5.35 → 3.5.36；后端 812 通过 / 0 失败 / 2 跳过。
+
+
+## 17. 2026-12-18 3.5.37：全量巡查 P0 修复
+
+- **发货记录详情**：`OrderServiceImpl` 的 `new ObjectMapper()` 换成注入 Spring 全局 mapper（带 `JavaTimeModule`），修复本地详情含 `LocalDateTime` 时抛 `InvalidDefinitionException` 报「获取订单详情失败」；`ObjectMapperProvider` 抽 `buildMapper()` 统一兜底配置；`OrderController` 失败文案区分本地缺记录与闲鱼登录失效。
+- **消息**：`MsgContextReqDTO` 增加 `xianyuAccountId`，`findRecentBySId` 按账号限定；`getMessageList/getContextMessages` 统一 `filterSelfEchoDuplicates` 过滤自己发出消息的同步回执；`ChatMessageEventSaveListener` 写入前跳过重复回执，`SentMessageSaveServiceImpl` 命中回执时升级为带标签本地回执；`findSessions` 只取文本/图片/回复类消息并回填真实买家名；前端 `MessageList.vue` 修正方向判定与标签，会话气泡加发送者标注。
+- **账号状态**：`XianyuAccount` 增补非持久化实时字段并在 `AccountController.getAccountList` 补充；前端 `getAccountPresence()` 统一状态判定，`AccountTable.vue` 使用之。
+- **通知**：`XianyuNotificationMapper.countRecentDuplicate` + `NotificationServiceImpl` 24h 去重；`NotificationBell.vue` 点击跳转。
+- **待办**：`todo/index.vue` 默认非空分类 + 按等待时长排序；会话待回复只认最后一条真实消息。
+- **自动发货**：`useAutoDelivery.ts` 增 `isDirty` 快照、空卡密仓库保存拦截、保存失败 toast；模板禁用 0 项批量按钮、显示已保存/未保存状态与卡密可用数；CSS 补 `.ad__save-state` / `.ad__batch-hint` / `.ad__kami-empty-warn`。
+- **视觉**：`ad/ol` 分页当前页与 `only-on-sale-btn--active` 改为品牌蓝底白字。
+- 新增测试 `MessageSelfEchoDedupTest`、`OrderDetailLocalSerializationTest`；版本 3.5.36 → 3.5.37。

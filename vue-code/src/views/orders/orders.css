@@ -454,9 +454,9 @@
 }
 
 .orders__only-on-sale-btn--active {
-  background: var(--d-text-primary);
-  color: var(--bg-elevated);
-  border-color: var(--d-text-primary);
+  background: var(--brand-600);
+  color: #fff;
+  border-color: var(--brand-600);
 }
 
 .orders__goods-item--offline {

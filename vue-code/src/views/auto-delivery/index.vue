@@ -35,6 +35,7 @@ const {
   goodsList,
   selectedGoods,
   currentConfig,
+  isDirty,
   deliveryRules,
   deliveryRulesLoading,
   deliveryRulesSaving,
@@ -230,12 +231,12 @@ onMounted(() => {
               />
               <span class="ad__batch-check-box"></span>
             </label>
-            <span class="ad__batch-count">已选 <strong>{{ batchSelectedCount }}</strong> 件</span>
-            <button class="ad__batch-action" @click="batchEnableDelivery">开启自动发货</button>
-            <button class="ad__batch-action" @click="batchDisableDelivery">关闭自动发货</button>
-            <button class="ad__batch-action" @click="batchEnableReply">开启自动回复</button>
-            <button class="ad__batch-action" @click="batchDisableReply">关闭自动回复</button>
-            <button class="ad__batch-action ad__batch-action--copy" @click="openCopyConfigDialog">套用配置</button>
+            <span class="ad__batch-count">已选 <strong>{{ batchSelectedCount }}</strong> 件<em v-if="batchSelectedCount === 0" class="ad__batch-hint">先勾选商品再操作</em></span>
+            <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchEnableDelivery">开启自动发货</button>
+            <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchDisableDelivery">关闭自动发货</button>
+            <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchEnableReply">开启自动回复</button>
+            <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchDisableReply">关闭自动回复</button>
+            <button class="ad__batch-action ad__batch-action--copy" :disabled="batchSelectedCount === 0" @click="openCopyConfigDialog">套用配置</button>
           </div>
 
           <div
@@ -537,12 +538,15 @@ onMounted(() => {
                 <button
                   class="btn btn--primary"
                   :class="{ 'btn--loading': saving }"
-                  :disabled="saving"
+                  :disabled="saving || !isDirty"
                   @click="saveConfig"
                 >
                   <IconCheck />
-                  保存配置
+                  {{ saving ? '保存中...' : isDirty ? '保存配置' : '已保存' }}
                 </button>
+                <span class="ad__save-state" :class="{ 'ad__save-state--dirty': isDirty }">
+                  {{ isDirty ? '有未保存的修改' : '当前配置已保存，无未保存修改' }}
+                </span>
                 <span v-if="currentConfig" class="ad__save-time">
                   更新于 {{ formatTime(currentConfig.updateTime) }}
                 </span>
@@ -566,9 +570,12 @@ onMounted(() => {
                     :key="opt.id"
                     :value="String(opt.id)"
                   >
-                    {{ opt.aliasName || `配置#${opt.id}` }}
+                    {{ opt.aliasName || `配置#${opt.id}` }}（可用 {{ opt.availableCount ?? 0 }}）
                   </option>
                 </select>
+                <div v-if="selectedKamiConfigId && (kamiConfigOptions.find(o => String(o.id) === selectedKamiConfigId)?.availableCount ?? 0) <= 0" class="ad__kami-empty-warn">
+                  该卡密仓库当前没有可用卡密，保存会被拦截；请先到「卡密仓库」补充卡密或更换仓库。
+                </div>
                 <div v-if="kamiConfigOptions.length === 0" style="color: var(--text-3); font-size: 13px; margin-top: 8px;">
                   暂无卡密配置，请先在「卡密配置」页面创建
                 </div>
@@ -602,12 +609,15 @@ onMounted(() => {
                 <button
                   class="btn btn--primary"
                   :class="{ 'btn--loading': saving }"
-                  :disabled="saving"
+                  :disabled="saving || !isDirty"
                   @click="saveConfig"
                 >
                   <IconCheck />
-                  保存配置
+                  {{ saving ? '保存中...' : isDirty ? '保存配置' : '已保存' }}
                 </button>
+                <span class="ad__save-state" :class="{ 'ad__save-state--dirty': isDirty }">
+                  {{ isDirty ? '有未保存的修改' : '当前配置已保存，无未保存修改' }}
+                </span>
                 <span v-if="currentConfig" class="ad__save-time">
                   更新于 {{ formatTime(currentConfig.updateTime) }}
                 </span>

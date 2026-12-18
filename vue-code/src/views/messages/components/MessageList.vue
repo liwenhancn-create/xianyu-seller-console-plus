@@ -67,13 +67,24 @@ const getContentTypeBg = (contentType: number, isUser: boolean) => {
 }
 
 const getContentTypeText = (contentType: number, isUser: boolean) => {
-  if (contentType === 999) return '手动回复'
-  if (contentType === 997) return '图片回复'
-  if (contentType === 888) return '自动回复'
-  if (contentType === 887) return '自动回复图片'
+  if (contentType === 999) return '我 · 手动回复'
+  if (contentType === 997) return '我 · 图片回复'
+  if (contentType === 888) return '我 · 自动回复'
+  if (contentType === 887) return '我 · 自动回复图片'
   if (!isUser) return '我发送的'
-  if (contentType === 1) return '用户消息'
-  return `系统消息`
+  if (contentType === 1) return '买家消息'
+  return '系统消息'
+}
+
+/** 消息是否来自买家（发送者不是当前选中的闲鱼账号） */
+const isFromBuyer = (msg: ChatMessage) => {
+  if (!msg.senderUserId) return false
+  return msg.senderUserId !== (props.currentAccountUnb || '')
+}
+
+const senderLabel = (msg: ChatMessage) => {
+  if (isFromBuyer(msg)) return msg.senderUserName || '买家'
+  return '我'
 }
 
 const formatMessageTime = (timestamp: string | number) => {
@@ -109,18 +120,18 @@ const formatMessageTime = (timestamp: string | number) => {
         <span
           class="msg-card__type"
           :style="{
-            color: getContentTypeColor(msg.contentType, msg.senderUserId !== ''),
-            background: getContentTypeBg(msg.contentType, msg.senderUserId !== '')
+            color: getContentTypeColor(msg.contentType, isFromBuyer(msg)),
+            background: getContentTypeBg(msg.contentType, isFromBuyer(msg))
           }"
         >
-          {{ getContentTypeText(msg.contentType, true) }}
+          {{ getContentTypeText(msg.contentType, isFromBuyer(msg)) }}
         </span>
         <span class="msg-card__time">{{ formatMessageTime(msg.messageTime) }}</span>
       </div>
 
       <div class="msg-card__sender">
         <IconUser />
-        <span>{{ msg.senderUserName }}</span>
+        <span>{{ senderLabel(msg) }}</span>
       </div>
 
       <div class="msg-card__content">{{ msg.msgContent }}</div>
@@ -168,15 +179,15 @@ const formatMessageTime = (timestamp: string | number) => {
             <span
               class="type-tag"
               :style="{
-                color: getContentTypeColor(msg.contentType, msg.senderUserId !== ''),
-                background: getContentTypeBg(msg.contentType, msg.senderUserId !== '')
+                color: getContentTypeColor(msg.contentType, isFromBuyer(msg)),
+                background: getContentTypeBg(msg.contentType, isFromBuyer(msg))
               }"
             >
-              {{ getContentTypeText(msg.contentType, true) }}
+              {{ getContentTypeText(msg.contentType, isFromBuyer(msg)) }}
             </span>
           </td>
           <td class="table__td">
-            <span class="sender-text">{{ msg.senderUserName }}</span>
+            <span class="sender-text">{{ senderLabel(msg) }}</span>
           </td>
           <td class="table__td">
             <div class="msg-content">{{ msg.msgContent }}</div>

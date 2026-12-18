@@ -17,6 +17,18 @@ import java.util.List;
 public interface XianyuNotificationMapper extends BaseMapper<XianyuNotification> {
 
     /**
+     * 统计时间窗口内是否已存在内容完全相同的通知，用于同一条告警反复触发时去重。
+     */
+    @Select("SELECT COUNT(*) FROM xianyu_notification "
+            + "WHERE title = #{title} AND content = #{content} "
+            + "AND COALESCE(notify_type, '') = COALESCE(#{notifyType}, '') "
+            + "AND created_time >= #{since}")
+    int countRecentDuplicate(@Param("title") String title,
+                             @Param("content") String content,
+                             @Param("notifyType") String notifyType,
+                             @Param("since") String since);
+
+    /**
      * 查询当前用户可见的最近通知；历史收件人为空的数据按广播通知处理。
      * 广播通知的已读状态来自当前用户回执，不读取通知行上的共享状态。
      */
