@@ -7,7 +7,7 @@ server:
 info:
   app:
     name: ${spring.application.name}
-    version: ${app.version:3.5.31}
+    version: ${app.version:3.5.32}
     description: "XianYu Seller Console"
 
 management:
@@ -73,6 +73,10 @@ app:
     cache-seconds: ${XIANYU_ASSISTANT_UPDATE_CACHE_SECONDS:300}
     # 更新通道：stable=稳定版，beta=仅预发布版，dev=最新稳定版或预发布版。
     channel: ${XIANYU_ASSISTANT_UPDATE_CHANNEL:stable}
+    # GitHub 加速前缀（国内更新源）：如 https://gh-proxy.com。配置后更新检查（api.github.com）
+    # 与安装包下载（github.com / 附件校验文件）都经该前缀访问；只接受 HTTPS 前缀，拼接后仍必须是
+    # GitHub 官方路径，下载内容仍强制 SHA-256 校验。留空则直连 GitHub。
+    github-proxy-prefix: "${XIANYU_ASSISTANT_GITHUB_PROXY_PREFIX:}"
   self-update:
     # 在线自更新：从发布通道下载新 JAR → SHA-256 校验 → 原子替换 → 按策略重启。
     # 仅在以独立 JAR 方式运行时可用（IDE 开发模式自动不可用）。

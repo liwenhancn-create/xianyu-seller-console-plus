@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 @Service
 public class UpdateCheckService {
 
-    @Value("${app.version:3.5.31}")
+    @Value("${app.version:3.5.32}")
     private String currentVersion;
 
     @Value("${app.update-check.enabled:false}")
@@ -55,6 +55,13 @@ public class UpdateCheckService {
     /** 更新通道：stable=稳定版，beta=仅预发布版，dev=最新稳定版或预发布版。 */
     @Value("${app.update-check.channel:stable}")
     private String updateChannel = "stable";
+
+    /**
+     * GitHub 加速前缀（如 https://gh-proxy.com），用于国内网络访问 GitHub API；
+     * 为空时直连 api.github.com。只接受 HTTPS 前缀，且拼接后仍必须是 github.com 官方 API 路径。
+     */
+    @Value("${app.update-check.github-proxy-prefix:}")
+    private String githubProxyPrefix;
 
     /** 合并并发更新检查，避免缓存失效瞬间重复访问公网。 */
     private final Object updateCheckCacheLock = new Object();
@@ -351,6 +358,10 @@ public class UpdateCheckService {
     }
 
     private String resolveUpdateApiUrl() {
+        return wrapWithGithubProxy(resolveUpdateApiUrlRaw());
+    }
+
+    private String resolveUpdateApiUrlRaw() {
         if (hasText(updateApiUrl)) {
             String configured = updateApiUrl.trim();
             Matcher githubReleaseMatcher = GITHUB_RELEASE_URL.matcher(configured);
@@ -447,7 +458,48 @@ public class UpdateCheckService {
         if (uri == null || uri.getScheme() == null || uri.getUserInfo() != null) return false;
         if ("http".equalsIgnoreCase(uri.getScheme()) && isLoopbackHost(normalizeHost(uri))) return true;
         return "https".equalsIgnoreCase(uri.getScheme())
-                && (isTrustedGithubApiUri(uri.toString()) || isTrustedGiteeApiUri(uri.toString()));
+                && (isTrustedGithubApiUri(uri.toString()) || isTrustedGiteeApiUri(uri.toString())
+                        || isTrustedProxiedGithubApiUri(uri));
+    }
+
+    /** 把 GitHub API 地址包成加速地址：https://代理前缀/https://api.github.com/... */
+    private String wrapWithGithubProxy(String url) {
+        String prefix = normalizedGithubProxyPrefix();
+        if (prefix.isEmpty() || !hasText(url) || !url.startsWith(GITHUB_API_PREFIX)) {
+            return url;
+        }
+        return prefix + "/" + url;
+    }
+
+    /** 校验加速前缀本身合法（HTTPS、无凭据/查询串、非 GitHub 官方域），不合法时忽略并回退直连。 */
+    String normalizedGithubProxyPrefix() {
+        if (!hasText(githubProxyPrefix)) return "";
+        String prefix = githubProxyPrefix.trim().replaceAll("/+$", "");
+        try {
+            URI uri = URI.create(prefix);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getRawUserInfo() != null
+                    || !hasText(uri.getHost()) || uri.getRawQuery() != null || uri.getRawFragment() != null
+                    || "github.com".equalsIgnoreCase(uri.getHost())
+                    || "api.github.com".equalsIgnoreCase(uri.getHost())) {
+                log.warn("GitHub 加速前缀配置不合法，已忽略并回退直连");
+                return "";
+            }
+            return prefix;
+        } catch (IllegalArgumentException e) {
+            log.warn("GitHub 加速前缀配置不合法，已忽略并回退直连");
+            return "";
+        }
+    }
+
+    /** 仅放行「已配置的加速前缀 + 受信任的 GitHub API 路径」，防止代理配置被当成任意 SSRF 跳板。 */
+    private boolean isTrustedProxiedGithubApiUri(URI uri) {
+        if (uri == null) return false;
+        String prefix = normalizedGithubProxyPrefix();
+        if (prefix.isEmpty()) return false;
+        String full = uri.toString();
+        if (!full.startsWith(prefix + "/")) return false;
+        String inner = full.substring(prefix.length() + 1);
+        return inner.startsWith("https://api.github.com/") && isTrustedGithubApiUri(inner);
     }
 
     private String normalizeHost(URI uri) {

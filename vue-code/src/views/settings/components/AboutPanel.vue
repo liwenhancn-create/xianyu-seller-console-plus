@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { getLastRequestId } from '@/utils/request'
+import { exportDiagnostics } from '@/api/system'
 
 declare const __APP_VERSION__: string
 
 defineOptions({ name: 'AboutPanel' })
 
-const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.5.31'
+const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.5.32'
 // 动态绑定资源路径，避免测试环境（Windows jsdom）对静态 src 的 file URL 解析问题
 const brandMark = '/brand-mark.svg'
 
 const lastRequestId = ref(getLastRequestId())
 const copied = ref(false)
+const exporting = ref(false)
+const exportError = ref('')
 
 async function copyDiagnostics() {
   const lines = [
@@ -27,6 +30,27 @@ async function copyDiagnostics() {
     copied.value = false
   }
 }
+
+async function downloadDiagnostics() {
+  if (exporting.value) return
+  exporting.value = true
+  exportError.value = ''
+  try {
+    const blob = await exportDiagnostics()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `xianyu-diagnostics-v${appVersion}.zip`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  } catch (e) {
+    exportError.value = e instanceof Error ? e.message : '导出诊断包失败'
+  } finally {
+    exporting.value = false
+  }
+}
 </script>
 
 <template>
@@ -38,7 +62,7 @@ async function copyDiagnostics() {
       <div class="about-hero__content">
         <p class="about-hero__eyebrow">PLUS COMMUNITY EDITION</p>
         <h2 id="about-title" class="about-hero__title">XianYu Seller Console <span class="about-plus-tag">Plus</span></h2>
-        <p class="about-hero__desc">在开源原版之上持续修补与增强的自托管闲鱼卖家控制台 · 基于上游 v3.5.31（Apache-2.0）</p>
+        <p class="about-hero__desc">在开源原版之上持续修补与增强的自托管闲鱼卖家控制台 · Apache-2.0 开源</p>
         <div class="about-hero__meta">
           <span class="about-version">当前版本 v{{ appVersion }} · Plus</span>
           <span class="about-status"><span class="about-status__dot" aria-hidden="true"></span>本地服务运行中</span>
@@ -74,7 +98,7 @@ async function copyDiagnostics() {
     <section class="about-card" aria-labelledby="about-plus-title" style="margin-top:14px;">
       <div class="about-card__kicker">PLUS ENHANCEMENTS</div>
       <h3 id="about-plus-title" class="about-card__title">本分支增强了什么</h3>
-      <p class="about-card__desc">原版 v3.5.31 之外，由社区分支新增与修复的能力；上游提交的加固仅做合入与验证。</p>
+      <p class="about-card__desc">原版之外，由社区分支新增与修复的能力；上游提交的加固仅做合入与验证。</p>
       <ul class="about-list">
         <li><strong>每日经营日报</strong><span>每天 22:00 邮件汇总订单、自动发货、自动回复与账号状态，可在设置页手动触发</span></li>
         <li><strong>跨页面记住账号</strong><span>切换功能或刷新页面后保持上次所选账号</span></li>
@@ -86,6 +110,9 @@ async function copyDiagnostics() {
         <li><strong>SQLite 日常保养</strong><span>每天凌晨截断 WAL、按空闲页比例 VACUUM，剩余磁盘不足时发出告警</span></li>
         <li><strong>异步日志关联</strong><span>异步任务日志沿用发起请求的 reqId，排查问题可按编号串起整条链路</span></li>
         <li><strong>在线自动更新</strong><span>定时检查 GitHub 发布，SHA-256 校验后自动替换并重启；支持手动检查与更新</span></li>
+        <li><strong>国内更新加速</strong><span>可配置 GitHub 加速前缀，检查更新与下载安装包不再直连 GitHub；内容仍强制 SHA-256 校验</span></li>
+        <li><strong>首次上手清单</strong><span>仪表盘按真实数据提示“绑定账号 / 配置自动发货”还差哪一步，完成后可收起</span></li>
+        <li><strong>一键诊断包</strong><span>本页可下载诊断 zip（版本、环境、账号状态、脱敏日志），反馈问题不用来回截图</span></li>
         <li><strong>安全加固（合入上游）</strong><span>出站地址校验防 SSRF、ReDoS 防护、安全响应头、请求编号与备份导入预检</span></li>
       </ul>
     </section>
@@ -127,8 +154,20 @@ async function copyDiagnostics() {
         <button type="button" class="about-diagnostics__copy" @click="copyDiagnostics">
           {{ copied ? '已复制' : '复制诊断信息' }}
         </button>
+        <button
+          type="button"
+          class="about-diagnostics__copy"
+          :disabled="exporting"
+          @click="downloadDiagnostics"
+        >
+          {{ exporting ? '正在打包…' : '下载诊断包' }}
+        </button>
+        <p v-if="exportError" class="about-diagnostics__hint">{{ exportError }}</p>
         <p v-if="lastRequestId" class="about-diagnostics__hint">
           若在日志目录中检索，可搜索 <code>reqId={{ lastRequestId }}</code>。
+        </p>
+        <p class="about-diagnostics__hint">
+          遇到问题请先点“下载诊断包”再反馈：压缩包含版本、运行环境、账号连接状态与最近日志，Cookie/Token/密码/邮箱已自动脱敏，不包含数据库文件。
         </p>
       </div>
     </section>

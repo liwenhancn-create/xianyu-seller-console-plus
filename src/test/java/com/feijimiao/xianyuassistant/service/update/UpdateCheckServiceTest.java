@@ -10,6 +10,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -110,6 +111,55 @@ class UpdateCheckServiceTest {
         String resolved = ReflectionTestUtils.invokeMethod(service, "resolveUpdateApiUrl");
 
         assertThat(resolved).isEqualTo("https://api.github.com/repos/example/private-app/releases?per_page=50");
+    }
+
+    // ============ 国内更新加速前缀 ============
+
+    @Test
+    void githubProxyPrefixWrapsGithubApiUrl() {
+        UpdateCheckService service = new UpdateCheckService();
+        ReflectionTestUtils.setField(service, "updateGithubRepository", "example/private-app");
+        ReflectionTestUtils.setField(service, "githubProxyPrefix", "https://gh-proxy.com/");
+
+        String resolved = ReflectionTestUtils.invokeMethod(service, "resolveUpdateApiUrl");
+
+        assertThat(resolved).isEqualTo(
+                "https://gh-proxy.com/https://api.github.com/repos/example/private-app/releases/latest");
+    }
+
+    @Test
+    void invalidGithubProxyPrefixFallsBackToDirectGithub() {
+        for (String bad : new String[]{"http://gh-proxy.com", "https://user:pass@gh-proxy.com",
+                "https://api.github.com", "https://github.com", "not a url"}) {
+            UpdateCheckService service = new UpdateCheckService();
+            ReflectionTestUtils.setField(service, "updateGithubRepository", "example/private-app");
+            ReflectionTestUtils.setField(service, "githubProxyPrefix", bad);
+
+            String resolved = ReflectionTestUtils.invokeMethod(service, "resolveUpdateApiUrl");
+
+            assertThat(resolved).as("bad=" + bad)
+                    .isEqualTo("https://api.github.com/repos/example/private-app/releases/latest");
+        }
+    }
+
+    @Test
+    void proxiedGithubApiIsAllowedOnlyWithConfiguredPrefix() {
+        UpdateCheckService service = new UpdateCheckService();
+        ReflectionTestUtils.setField(service, "githubProxyPrefix", "https://gh-proxy.com");
+        assertThat((Boolean) ReflectionTestUtils.invokeMethod(service, "isAllowedUpdateUri",
+                URI.create("https://gh-proxy.com/https://api.github.com/repos/example/private-app/releases/latest")))
+                .isTrue();
+        assertThat((Boolean) ReflectionTestUtils.invokeMethod(service, "isAllowedUpdateUri",
+                URI.create("https://gh-proxy.com/https://evil.example.com/repos/example/private-app/releases/latest")))
+                .isFalse();
+        assertThat((Boolean) ReflectionTestUtils.invokeMethod(service, "isAllowedUpdateUri",
+                URI.create("https://gh-proxy.com.evil.com/https://api.github.com/repos/example/private-app/releases/latest")))
+                .isFalse();
+
+        UpdateCheckService noProxy = new UpdateCheckService();
+        assertThat((Boolean) ReflectionTestUtils.invokeMethod(noProxy, "isAllowedUpdateUri",
+                URI.create("https://gh-proxy.com/https://api.github.com/repos/example/private-app/releases/latest")))
+                .isFalse();
     }
 
     @Test

@@ -201,31 +201,91 @@ class SelfUpdateServiceTest {
 
     @Test
     void 官方发布主机受信任() {
-        SelfUpdateService.requireAllowedDownloadUri(URI.create("https://github.com/a/b/releases/download/v1/x.jar"));
-        SelfUpdateService.requireAllowedDownloadUri(URI.create("https://github.com/a/b/releases/download/v1/x.sha256"));
-        SelfUpdateService.requireAllowedDownloadUri(URI.create(
+        SelfUpdateService service = newService();
+        service.requireAllowedDownloadUri(URI.create("https://github.com/a/b/releases/download/v1/x.jar"));
+        service.requireAllowedDownloadUri(URI.create("https://github.com/a/b/releases/download/v1/x.sha256"));
+        service.requireAllowedDownloadUri(URI.create(
                 "https://release-assets.githubusercontent.com/github-production-release-asset/123/x.jar"));
-        SelfUpdateService.requireAllowedDownloadUri(URI.create(
+        service.requireAllowedDownloadUri(URI.create(
                 "https://objects.githubusercontent.com/github-production-release-asset/123/x.jar"));
     }
 
     @Test
     void 非https或陌生主机应拒绝() {
-        assertThatThrownBy(() -> SelfUpdateService.requireAllowedDownloadUri(
+        SelfUpdateService service = newService();
+        assertThatThrownBy(() -> service.requireAllowedDownloadUri(
                 URI.create("http://downloads.example.com/a/x.jar"))).isInstanceOf(SecurityException.class);
-        assertThatThrownBy(() -> SelfUpdateService.requireAllowedDownloadUri(
+        assertThatThrownBy(() -> service.requireAllowedDownloadUri(
                 URI.create("https://evil.example.com/x.jar"))).isInstanceOf(SecurityException.class);
-        assertThatThrownBy(() -> SelfUpdateService.requireAllowedDownloadUri(
+        assertThatThrownBy(() -> service.requireAllowedDownloadUri(
                 URI.create("https://user:pass@github.com/x.jar"))).isInstanceOf(SecurityException.class);
         // 子域信任必须是严格标签边界，伪造后缀不得绕过
-        assertThatThrownBy(() -> SelfUpdateService.requireAllowedDownloadUri(
+        assertThatThrownBy(() -> service.requireAllowedDownloadUri(
                 URI.create("https://github.com.evil.com/x.jar"))).isInstanceOf(SecurityException.class);
-        assertThatThrownBy(() -> SelfUpdateService.requireAllowedDownloadUri(
+        assertThatThrownBy(() -> service.requireAllowedDownloadUri(
                 URI.create("https://githubusercontent.com.evil.com/x.jar"))).isInstanceOf(SecurityException.class);
-        assertThatThrownBy(() -> SelfUpdateService.requireAllowedDownloadUri(
+        assertThatThrownBy(() -> service.requireAllowedDownloadUri(
                 URI.create("https://release-assets.githubusercontent.com.evil.com/signed/x.jar"))).isInstanceOf(SecurityException.class);
-        assertThatThrownBy(() -> SelfUpdateService.requireAllowedDownloadUri(
+        assertThatThrownBy(() -> service.requireAllowedDownloadUri(
                 URI.create("https://downloads.github.com.evil.com/signed/x.jar"))).isInstanceOf(SecurityException.class);
+    }
+
+    // ============ 国内更新加速前缀 ============
+
+    @Test
+    void 配置加速前缀后额外信任该前缀主机() {
+        SelfUpdateService service = newService();
+        ReflectionTestUtils.setField(service, "githubProxyPrefix", "https://gh-proxy.com/");
+        assertThat(service.normalizedGithubProxyPrefix()).isEqualTo("https://gh-proxy.com");
+        service.requireAllowedDownloadUri(URI.create(
+                "https://gh-proxy.com/https://github.com/a/b/releases/download/v1/x.jar"));
+        // 官方源仍可用（代理失败回退官方不破坏白名单）
+        service.requireAllowedDownloadUri(URI.create("https://github.com/a/b/releases/download/v1/x.jar"));
+        // 前缀伪造域名仍需拒绝
+        assertThatThrownBy(() -> service.requireAllowedDownloadUri(
+                URI.create("https://gh-proxy.com.evil.com/https://github.com/x.jar")))
+                .isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> service.requireAllowedDownloadUri(
+                URI.create("https://evil.example.com/x.jar"))).isInstanceOf(SecurityException.class);
+    }
+
+    @Test
+    void 未配置加速前缀时代理地址不被信任() {
+        SelfUpdateService service = newService();
+        assertThatThrownBy(() -> service.requireAllowedDownloadUri(
+                URI.create("https://gh-proxy.com/https://github.com/a/b/releases/download/v1/x.jar")))
+                .isInstanceOf(SecurityException.class);
+    }
+
+    @Test
+    void 加速前缀配置不合法时忽略并回退直连() {
+        for (String bad : new String[]{"http://gh-proxy.com", "https://user:pass@gh-proxy.com",
+                "https://api.github.com", "https://github.com", "not a url", "", "  "}) {
+            SelfUpdateService service = newService();
+            ReflectionTestUtils.setField(service, "githubProxyPrefix", bad);
+            assertThat(service.normalizedGithubProxyPrefix()).as("bad=" + bad).isEmpty();
+        }
+    }
+
+    @Test
+    void GitHubApi地址校验只放行官方与已配置代理() {
+        SelfUpdateService service = newService();
+        ReflectionTestUtils.setField(service, "githubProxyPrefix", "https://gh-proxy.com");
+        service.requireAllowedApiUri(URI.create("https://api.github.com/repos/a/b/releases/tags/v1.0.0"));
+        service.requireAllowedApiUri(URI.create("https://gh-proxy.com/https://api.github.com/repos/a/b/releases/latest"));
+        assertThatThrownBy(() -> service.requireAllowedApiUri(
+                URI.create("https://gh-proxy.com/https://evil.example.com/repos/a/b/releases/latest")))
+                .isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> service.requireAllowedApiUri(
+                URI.create("https://evil.example.com/repos/a/b/releases/latest")))
+                .isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> service.requireAllowedApiUri(
+                URI.create("https://gh-proxy.com/https://api.github.com/repos/a/b/contents"))).isInstanceOf(SecurityException.class);
+        // 未配置前缀时，即使主机恰好是 gh-proxy.com 也拒绝
+        SelfUpdateService noProxy = newService();
+        assertThatThrownBy(() -> noProxy.requireAllowedApiUri(
+                URI.create("https://gh-proxy.com/https://api.github.com/repos/a/b/releases/latest")))
+                .isInstanceOf(SecurityException.class);
     }
 
     // ============ 状态机守卫 ============

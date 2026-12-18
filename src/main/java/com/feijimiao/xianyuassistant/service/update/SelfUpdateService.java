@@ -101,7 +101,7 @@ public class SelfUpdateService {
     static final String OFFICIAL_RELEASE_PUBLIC_KEY =
             "MCowBQYDK2VwAyEAsstW68X2ZMRu5o2ZVHwBiV3m4YezlHuScQy3Jo/Lie4=";
 
-    @Value("${app.version:3.5.31}")
+    @Value("${app.version:3.5.32}")
     private String currentVersion;
 
     @Value("${app.self-update.enabled:true}")
@@ -120,6 +120,10 @@ public class SelfUpdateService {
     /** 可选镜像前缀（如反代加速地址），设置后按 {base}/{文件名} 下载 JAR，仍强制 SHA-256 校验。 */
     @Value("${app.self-update.jar-base-url:}")
     private String jarBaseUrl;
+
+    /** GitHub 加速前缀（与更新检查共用 app.update-check.github-proxy-prefix），为空时直连 GitHub。 */
+    @Value("${app.update-check.github-proxy-prefix:}")
+    private String githubProxyPrefix;
 
     /**
      * 发布物签名校验模式：auto（默认，官方渠道强制、社区渠道不强制）、true（总是强制）、false（总是关闭）。
@@ -919,7 +923,7 @@ public class SelfUpdateService {
         if (!hasText(slug)) {
             throw new IllegalStateException("未配置 GitHub 更新仓库（app.update-check.github-repository），无法在线更新");
         }
-        String apiUrl = GITHUB_API_PREFIX + slug + "/releases/tags/" + tag;
+        String apiUrl = wrapApiWithGithubProxy(GITHUB_API_PREFIX + slug + "/releases/tags/" + tag);
         return requireReleaseAssets(parseAssets(fetchJson(apiUrl, "GitHub")), "GitHub");
     }
 
@@ -977,8 +981,9 @@ public class SelfUpdateService {
     }
 
     private long probeContentLength(URI uri) throws Exception {
+        URI target = proxyWrappedDownloadUri(uri.toString());
         HttpResponse<InputStream> response = openWithRedirects(
-                uri, Map.of("Accept", "application/octet-stream"), "HEAD", PROBE_TIMEOUT);
+                target != null ? target : uri, Map.of("Accept", "application/octet-stream"), "HEAD", PROBE_TIMEOUT);
         try (InputStream ignored = response.body()) {
             if (response.statusCode() != 200) {
                 throw new IllegalStateException("HTTP " + response.statusCode());
@@ -1100,6 +1105,17 @@ public class SelfUpdateService {
                 throw e;
             } catch (Exception e) {
                 log.warn("镜像地址下载失败，回退官方发布源: {}", e.getMessage());
+            }
+        }
+        URI proxied = proxyWrappedDownloadUri(asset.browserUrl());
+        if (proxied != null) {
+            try {
+                return downloadUri(proxied, defaultHeaders(), target,
+                        asset.size(), progressOffset, progressTotal);
+            } catch (UpdateCancelledException | SecurityException e) {
+                throw e;
+            } catch (Exception e) {
+                log.warn("GitHub 加速通道下载失败，回退官方发布源: {}", e.getMessage());
             }
         }
         // GitHub 公开仓库直接用 browser_download_url 匿名下载
@@ -1299,7 +1315,7 @@ public class SelfUpdateService {
         throw new IllegalStateException("重定向次数过多，已中止下载");
     }
 
-    static void requireAllowedDownloadUri(URI uri) {
+    void requireAllowedDownloadUri(URI uri) {
         if (uri.getScheme() == null || !"https".equalsIgnoreCase(uri.getScheme())) {
             throw new SecurityException("下载地址必须为 HTTPS: " + uri);
         }
@@ -1308,24 +1324,103 @@ public class SelfUpdateService {
         }
         String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
         // Release 附件可能 302 到 GitHub 官方附件存储网关（如 release-assets.githubusercontent.com），
-        // 信任边界为 GitHub 自有域名（含子域，严格标签边界，防 github.com.evil.com 绕过）。
+        // 信任边界为 GitHub 自有域名（含子域，严格标签边界，防 github.com.evil.com 绕过）；
+        // 显式配置 GitHub 加速前缀时，额外信任该前缀的域名（仅用于代理 GitHub 地址）。
         if (!isTrustedDownloadHost(host)) {
             throw new SecurityException("下载地址主机不受信任: " + host);
         }
     }
 
-    private static boolean isTrustedDownloadHost(String host) {
-        return host.equals("github.com")
+    private boolean isTrustedDownloadHost(String host) {
+        if (host.equals("github.com")
                 || host.equals("release-assets.githubusercontent.com")
                 || host.equals("objects.githubusercontent.com")
-                || host.equals("githubusercontent.com");
+                || host.equals("githubusercontent.com")) {
+            return true;
+        }
+        return host.equals(normalizedGithubProxyHost());
     }
 
-    private static void requireAllowedApiUri(URI uri) {
-        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || uri.getUserInfo() != null
-                || !"api.github.com".equalsIgnoreCase(uri.getHost())
-                || uri.getPath() == null || !uri.getPath().matches("/repos/[^/\\s]+/[^/\\s]+/releases(?:/latest|/tags/[^/\\s]+)")) {
-            throw new SecurityException("GitHub API 地址不受信任");
+    /** 下载加速：把 https://github.com/... 包成 https://前缀/https://github.com/...；未配置或非 GitHub 地址返回 null。 */
+    private URI proxyWrappedDownloadUri(String url) {
+        String prefix = normalizedGithubProxyPrefix();
+        if (prefix.isEmpty() || !hasText(url) || !url.startsWith("https://github.com/")) {
+            return null;
+        }
+        return URI.create(prefix + "/" + url);
+    }
+
+    private URI proxyWrappedApiUri(String apiUrl) {
+        String prefix = normalizedGithubProxyPrefix();
+        if (prefix.isEmpty() || !hasText(apiUrl) || !apiUrl.startsWith("https://api.github.com/")) {
+            return null;
+        }
+        return URI.create(prefix + "/" + apiUrl);
+    }
+
+    private String wrapApiWithGithubProxy(String apiUrl) {
+        URI wrapped = proxyWrappedApiUri(apiUrl);
+        return wrapped == null ? apiUrl : wrapped.toString();
+    }
+
+    /** 校验加速前缀（HTTPS、无凭据/查询串、非 GitHub 官方域）；不合法则忽略并回退直连。 */
+    String normalizedGithubProxyPrefix() {
+        if (!hasText(githubProxyPrefix)) return "";
+        String prefix = githubProxyPrefix.trim().replaceAll("/+$", "");
+        try {
+            URI uri = URI.create(prefix);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getRawUserInfo() != null
+                    || !hasText(uri.getHost()) || uri.getRawQuery() != null || uri.getRawFragment() != null
+                    || "github.com".equalsIgnoreCase(uri.getHost())
+                    || "api.github.com".equalsIgnoreCase(uri.getHost())) {
+                log.warn("GitHub 加速前缀配置不合法，已忽略并回退直连");
+                return "";
+            }
+            return prefix;
+        } catch (IllegalArgumentException e) {
+            log.warn("GitHub 加速前缀配置不合法，已忽略并回退直连");
+            return "";
+        }
+    }
+
+    private String normalizedGithubProxyHost() {
+        String prefix = normalizedGithubProxyPrefix();
+        if (prefix.isEmpty()) return "";
+        try {
+            String host = URI.create(prefix).getHost();
+            return host == null ? "" : host.toLowerCase(Locale.ROOT);
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
+    }
+
+    void requireAllowedApiUri(URI uri) {
+        if (uri != null && "https".equalsIgnoreCase(uri.getScheme()) && uri.getUserInfo() == null
+                && "api.github.com".equalsIgnoreCase(uri.getHost())
+                && uri.getPath() != null && uri.getPath().matches("/repos/[^/\\s]+/[^/\\s]+/releases(?:/latest|/tags/[^/\\s]+)")) {
+            return;
+        }
+        if (isAllowedProxiedGithubApiUri(uri)) {
+            return;
+        }
+        throw new SecurityException("GitHub API 地址不受信任");
+    }
+
+    /** 放行「已配置加速前缀 + 受信任的 GitHub API 路径」，防止加速前缀成为任意 SSRF 跳板。 */
+    private boolean isAllowedProxiedGithubApiUri(URI uri) {
+        if (uri == null) return false;
+        String prefix = normalizedGithubProxyPrefix();
+        if (prefix.isEmpty()) return false;
+        String full = uri.toString();
+        if (!full.startsWith(prefix + "/")) return false;
+        String inner = full.substring(prefix.length() + 1);
+        if (!inner.startsWith("https://api.github.com/")) return false;
+        try {
+            URI innerUri = URI.create(inner);
+            return innerUri.getUserInfo() == null && innerUri.getPath() != null
+                    && innerUri.getPath().matches("/repos/[^/\\s]+/[^/\\s]+/releases(?:/latest|/tags/[^/\\s]+)");
+        } catch (IllegalArgumentException e) {
+            return false;
         }
     }
 
@@ -1346,9 +1441,10 @@ public class SelfUpdateService {
         // 优先从 SHA256 资产的文本内容解析；公开 GitHub 资产直接匿名下载
         String url = hasText(assets.sha256().browserUrl())
                 ? assets.sha256().browserUrl() : assets.sha256().apiUrl();
+        URI proxiedSha = proxyWrappedDownloadUri(url);
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("Accept", "text/plain, */*");
-        HttpResponse<InputStream> response = openWithRedirects(URI.create(url), headers);
+        HttpResponse<InputStream> response = openWithRedirects(proxiedSha != null ? proxiedSha : URI.create(url), headers);
         try (InputStream body = withStallGuard(response, "SHA-256 校验文件 " + url)) {
             if (response.statusCode() != 200) {
                 throw new IllegalStateException("校验文件下载失败，HTTP " + response.statusCode());

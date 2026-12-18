@@ -6,6 +6,15 @@
 
 日期沿用项目历史记录（北京时间），不把标签重建或迁仓日期当作原始发布日期。未记载的日期保持未知；旧版本功能和发布源描述仅反映当时状态。官方发布源在 2026-11-03 随 v3.5.16 迁至 GitHub，此前 Gitee 说明属于历史记录。旧测试记录不表示本轮重新执行或验证真实交易。v3.5 系列的原始实现记录保存在[技术档案](docs/releases/technical-history-v3.5.md)。
 
+# Version 3.5.32
+
+首次上手清单、国内更新加速与一键诊断包（Plus 分支）。
+
+- **首次上手清单**：仪表盘“入门导航”顶部按真实数据展示三步进度（创建管理员账号 → 扫码绑定闲鱼账号 → 配置第一条自动发货），未完成步骤带直达按钮，可点“不再显示”收起；注册页补充“唯一管理员账号、无默认密码、忘记只能清空 `dbdata` 重新初始化”的提示。
+- **国内更新加速**：新增配置 `app.update-check.github-proxy-prefix`（环境变量 `XIANYU_ASSISTANT_GITHUB_PROXY_PREFIX`，如 `https://gh-proxy.com`）。配置后更新检查（api.github.com）与安装包/校验文件下载（github.com）都经该前缀访问，失败自动回退官方源；只接受 HTTPS 前缀，拼接后仍必须是 GitHub 官方路径，下载内容仍强制 SHA-256 校验。售卖版启动脚本默认开启。
+- **一键诊断包**：新增 `GET /api/system/diagnostics/export`（需 `settings:read`），「设置 → 关于」可下载 zip：`README.txt`、`summary.json`（版本、系统环境、数据库概况、账号/Cookie 连接状态，不含昵称与凭据）、`recent-log.txt`（最近 600 行日志，Cookie 分段/Authorization/密码/Token/密钥/邮箱已脱敏）。不包含数据库文件。
+- 版本号同步至 3.5.32；后端 807 项测试通过（2 项条件跳过），前端 56 项测试、类型检查与生产构建通过。
+
 # Version 3.5.31
 
 在线自动更新适配一键包/售卖版（Plus 分支）。

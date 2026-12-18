@@ -2024,6 +2024,15 @@
   color: var(--brand-600);
 }
 
+.about-diagnostics__copy:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.about-diagnostics__copy + .about-diagnostics__copy {
+  margin-left: 8px;
+}
+
 .about-diagnostics__hint {
   margin: 10px 0 0;
   font-size: 12px;

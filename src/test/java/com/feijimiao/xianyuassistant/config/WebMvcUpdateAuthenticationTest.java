@@ -45,6 +45,18 @@ class WebMvcUpdateAuthenticationTest {
     @MockitoBean
     private UpdateCheckService updateCheckService;
 
+    @MockitoBean
+    private com.feijimiao.xianyuassistant.mapper.XianyuAccountMapper xianyuAccountMapper;
+
+    @MockitoBean
+    private com.feijimiao.xianyuassistant.mapper.XianyuCookieMapper xianyuCookieMapper;
+
+    @MockitoBean
+    private com.feijimiao.xianyuassistant.mapper.XianyuGoodsAutoDeliveryConfigMapper xianyuGoodsAutoDeliveryConfigMapper;
+
+    @MockitoBean
+    private com.feijimiao.xianyuassistant.service.DiagnosticBundleService diagnosticBundleService;
+
     @Test
     void anonymousUpdateCheckIsRejected() throws Exception {
         mockMvc.perform(get("/api/system/checkUpdate"))

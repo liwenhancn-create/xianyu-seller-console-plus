@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useDashboard } from './useDashboard';
+import SetupChecklist from './components/SetupChecklist.vue';
 import { getDataPanelStats, getDataPanelTrend, getRealtimeRevenue, getSalesRevenue, getGoodsRank, getAccountCompare, getKeywordRank, getOperationStats, getFailureRank } from '@/api/data-panel';
 import type { DataPanelStats, DataPanelTrend, SalesRevenueData, GoodsRankData, AccountCompareData, KeywordRankData, OperationStatsData, FailureRankData } from '@/api/data-panel';
 
@@ -686,6 +687,7 @@ const formatCompareAmount = (v: number): string => {
 
     <!-- ====== 入门导航 ====== -->
     <template v-if="activeTab === 'guide'">
+      <SetupChecklist />
       <div :class="{ 'is-loading': dashboardLoading }">
         <!-- 统计卡片 -->
         <section class="stats-grid">

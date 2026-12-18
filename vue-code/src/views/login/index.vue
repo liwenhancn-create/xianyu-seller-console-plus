@@ -277,6 +277,9 @@ async function handleRegister() {
       <form v-else-if="mode === 'register'" class="login-form" novalidate @submit.prevent="handleRegister">
         <h2 class="login-title">创建账号</h2>
         <p class="login-subtitle">首次使用，请创建管理员账号</p>
+        <p class="login-setup-tip">
+          这是本机唯一的管理员账号，密码由你自行设置并加密保存，请务必牢记；没有默认密码，忘记后无法找回，只能清空 <code>dbdata</code> 目录重新初始化。
+        </p>
 
         <div v-if="pageError" class="login-alert" role="alert" aria-live="assertive">{{ pageError }}</div>
 
@@ -550,6 +553,25 @@ async function handleRegister() {
 
 .login-alert button:hover {
   text-decoration: underline;
+}
+
+.login-setup-tip {
+  margin: 0;
+  padding: 9px 11px;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.55;
+  background: color-mix(in srgb, var(--brand-500) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand-500) 22%, transparent);
+  border-radius: 8px;
+}
+
+.login-setup-tip code {
+  padding: 0 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text-1);
+  background: var(--glass-bg-soft);
+  border-radius: 4px;
 }
 
 .login-field {

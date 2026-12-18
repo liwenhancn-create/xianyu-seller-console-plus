@@ -1,13 +1,20 @@
 package com.feijimiao.xianyuassistant.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.feijimiao.xianyuassistant.common.ResultObject;
 import jakarta.validation.Valid;
 import com.feijimiao.xianyuassistant.controller.dto.ChangePasswordReqDTO;
 import com.feijimiao.xianyuassistant.controller.dto.CurrentUserRespDTO;
+import com.feijimiao.xianyuassistant.controller.dto.OnboardingStatusRespDTO;
 import com.feijimiao.xianyuassistant.controller.dto.VersionInfoRespDTO;
 import com.feijimiao.xianyuassistant.controller.dto.SystemHealthRespDTO;
 import com.feijimiao.xianyuassistant.entity.SysUser;
+import com.feijimiao.xianyuassistant.entity.XianyuCookie;
+import com.feijimiao.xianyuassistant.mapper.XianyuAccountMapper;
+import com.feijimiao.xianyuassistant.mapper.XianyuCookieMapper;
+import com.feijimiao.xianyuassistant.mapper.XianyuGoodsAutoDeliveryConfigMapper;
 import com.feijimiao.xianyuassistant.service.AuthService;
+import com.feijimiao.xianyuassistant.service.DiagnosticBundleService;
 import com.feijimiao.xianyuassistant.service.bo.ChangePasswordReqBO;
 import com.feijimiao.xianyuassistant.service.update.SelfUpdateService;
 import com.feijimiao.xianyuassistant.service.update.UpdateCheckService;
@@ -15,8 +22,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
@@ -30,7 +41,7 @@ import java.util.Map;
 @RequestMapping("/api/system")
 public class SystemController {
 
-    @Value("${app.version:3.5.31}")
+    @Value("${app.version:3.5.32}")
     private String currentVersion;
 
     @Autowired
@@ -41,6 +52,18 @@ public class SystemController {
 
     @Autowired
     private UpdateCheckService updateCheckService;
+
+    @Autowired
+    private XianyuAccountMapper xianyuAccountMapper;
+
+    @Autowired
+    private XianyuCookieMapper xianyuCookieMapper;
+
+    @Autowired
+    private XianyuGoodsAutoDeliveryConfigMapper xianyuGoodsAutoDeliveryConfigMapper;
+
+    @Autowired
+    private DiagnosticBundleService diagnosticBundleService;
 
     /**
      * 在线自更新状态（部署方式是否支持、当前更新进度）
@@ -174,6 +197,51 @@ public class SystemController {
     @GetMapping("/version")
     public ResultObject<String> getVersion() {
         return ResultObject.success(currentVersion);
+    }
+
+    /**
+     * 首次上手向导状态：用真实数据判断买家进行到哪一步（已绑定账号 / 已配置自动发货）。
+     */
+    @GetMapping("/onboarding")
+    @com.feijimiao.xianyuassistant.rbac.annotation.RequirePermission("dashboard:read")
+    public ResultObject<OnboardingStatusRespDTO> onboarding() {
+        try {
+            OnboardingStatusRespDTO dto = new OnboardingStatusRespDTO();
+            long accountCount = xianyuAccountMapper.selectCount(null);
+            long onlineCount = xianyuCookieMapper.selectCount(
+                    new LambdaQueryWrapper<XianyuCookie>().eq(XianyuCookie::getCookieStatus, 1));
+            long autoConfigCount = xianyuGoodsAutoDeliveryConfigMapper.selectCount(null);
+            dto.setAccountCount(accountCount);
+            dto.setOnlineCount(onlineCount);
+            dto.setAutoDeliveryConfigCount(autoConfigCount);
+            dto.setAccountBound(accountCount > 0);
+            dto.setAutoDeliveryConfigured(autoConfigCount > 0);
+            dto.setCompleted(accountCount > 0 && autoConfigCount > 0);
+            return ResultObject.success(dto);
+        } catch (Exception e) {
+            log.error("获取上手向导状态失败: errorType={}", e.getClass().getSimpleName());
+            return ResultObject.failed("获取上手向导状态失败");
+        }
+    }
+
+    /**
+     * 一键诊断包：zip（README + summary.json + 脱敏后的最近日志），供买家反馈问题时发送。
+     */
+    @GetMapping("/diagnostics/export")
+    @com.feijimiao.xianyuassistant.rbac.annotation.RequirePermission("settings:read")
+    public ResponseEntity<byte[]> exportDiagnostics() {
+        try {
+            byte[] zip = diagnosticBundleService.buildBundle();
+            String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+            String filename = "xianyu-diagnostics-" + currentVersion + "-" + timestamp + ".zip";
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("application/zip"))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                    .body(zip);
+        } catch (Exception e) {
+            log.error("生成诊断包失败: errorType={}", e.getClass().getSimpleName());
+            return ResponseEntity.internalServerError().build();
+        }
     }
 
     /**

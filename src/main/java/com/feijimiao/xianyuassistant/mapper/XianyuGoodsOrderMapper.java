@@ -24,6 +24,10 @@ public interface XianyuGoodsOrderMapper {
      */
     @Select("SELECT * FROM xianyu_goods_order WHERE create_time >= #{start} AND create_time < #{end}")
     List<XianyuGoodsOrder> selectByCreateTimeRange(@Param("start") String start, @Param("end") String end);
+
+    /** 订单总数，用于诊断包统计（只读计数，不返回任何订单内容）。 */
+    @Select("SELECT COUNT(*) FROM xianyu_goods_order")
+    long countAll();
     
     @Delete("DELETE FROM xianyu_goods_order WHERE xianyu_account_id = #{accountId}")
     int deleteByAccountId(@Param("accountId") Long accountId);
