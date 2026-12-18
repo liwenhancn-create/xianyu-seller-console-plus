@@ -180,3 +180,10 @@ Token 接口失败时，上游日志只有：
 - **日志**：`logback-spring.xml` 删除 `INFO_FILE` appender（`info.log` 与 `all.log` 内容重复）；保留 `ALL_FILE`、`ERROR_FILE`、`CONSOLE`。
 - **gzip**：`application.yaml` 的 `server.compression`（默认开启，min-response-size 1024）。静态资源 1348.7 KB → gzip 367.9 KB（27%）。SSE 的 `text/event-stream` 不在默认压缩类型内。
 - 版本号 3.5.33 → 3.5.34；无库结构变更。
+
+## 15. 2026-12-18 3.5.35：仪表盘/消息页界面细节
+
+- **FAQ 柔和化**：`dashboard.css` 的 `.faq-item` 改为独立圆角玻璃卡片（10px 间距、`0 18px` 内边距）；`.faq-item__body` 展开/收起改 280ms 缓动 + 透明度过渡，`.faq-item__chevron` 旋转并加 `brand-50` 圆形底；模板把答案改为 `.faq-item__answer > p`（原来 `.faq-item__answer p` 选择器命不中，展开后是无样式文字）。
+- **快速开始四卡对齐**：`.step-card` 纵向 flex，`.step-card__btn` 加 `margin-top:auto` 统一按钮基线；`SetupChecklist.vue` 的 `.setup__step-btn` 加 `white-space:nowrap` 防止「去配置」被挤成竖排。
+- **消息管理聊天窗**：`useMsgSessions.ts` 的 `loadContext` 对后端返回的倒序消息按 `messageTime` 升序排序（兼容数字/字符串时间）；`index.vue` 给 `.ms__detail-body` 加 ref，桌面/移动端在加载完成、消息数变化时滚到底部；`messages.css` 聊天底改柔和径向渐变、气泡 16px 圆角 + 轻投影、己方蓝色渐变白字。
+- 版本号 3.5.34 → 3.5.35；无库结构变更。

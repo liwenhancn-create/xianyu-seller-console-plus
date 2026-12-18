@@ -12,7 +12,7 @@ server:
 info:
   app:
     name: ${spring.application.name}
-    version: ${app.version:3.5.34}
+    version: ${app.version:3.5.35}
     description: "XianYu Seller Console"
 
 management:

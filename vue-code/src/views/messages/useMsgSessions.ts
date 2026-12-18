@@ -87,12 +87,31 @@ export function useMsgSessions(selectedAccountId: { value: number | null }) {
     replyText.value = ''
   }
 
+  /** 后端按时间倒序返回；聊天窗要“旧消息在上、新消息在下”，统一升序排列（兼容数字/字符串时间） */
+  const toTimestamp = (value: string | number | null | undefined): number => {
+    if (typeof value === 'number') return value
+    if (!value) return 0
+    const numeric = Number(value)
+    if (Number.isFinite(numeric) && String(value).trim() !== '') return numeric
+    const parsed = Date.parse(String(value).replace(' ', 'T'))
+    return Number.isNaN(parsed) ? 0 : parsed
+  }
+
+  const sortByTimeAsc = (list: ChatMessage[]): ChatMessage[] =>
+    list
+      .map((item, index) => ({ item, index }))
+      .sort((a, b) => {
+        const diff = toTimestamp(a.item.messageTime) - toTimestamp(b.item.messageTime)
+        return diff !== 0 ? diff : a.index - b.index
+      })
+      .map(entry => entry.item)
+
   const loadContext = async (sid: string) => {
     contextLoading.value = true
     try {
       const response = await getContextMessages({ sid, limit: 50 })
       if (response.code === 0 || response.code === 200) {
-        contextMessages.value = (response.data as ChatMessage[]) || []
+        contextMessages.value = sortByTimeAsc((response.data as ChatMessage[]) || [])
       } else {
         throw new Error(response.msg || '获取会话消息失败')
       }

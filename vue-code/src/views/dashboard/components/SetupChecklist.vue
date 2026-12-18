@@ -253,6 +253,7 @@ onMounted(async () => {
 }
 
 .setup__step-btn {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;

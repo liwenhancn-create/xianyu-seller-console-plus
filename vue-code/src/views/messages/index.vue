@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, inject, defineComponent, h, type Component } from 'vue'
+import { onMounted, onBeforeUnmount, nextTick, ref, watch, inject, defineComponent, h, type Component } from 'vue'
 import { useVisibilityPolling } from '@/composables/useVisibilityPolling'
 import { accountDisplayName } from '@/utils'
 import { useMessageManager } from './useMessageManager'
@@ -69,6 +69,22 @@ const {
 
 // 视图切换：sessions（会话） / messages（消息）
 const viewMode = ref<'sessions' | 'messages'>('sessions')
+
+// 聊天窗滚动到最底部（新消息在下）
+const msDetailBodyRef = ref<HTMLElement | null>(null)
+const scrollMsDetailToBottom = () => {
+  nextTick(() => {
+    const el = msDetailBodyRef.value
+    if (el) el.scrollTop = el.scrollHeight
+  })
+}
+watch(
+  [() => contextMessages.value.length, () => contextLoading.value, () => contextVisible.value, () => activeSession.value?.sid],
+  ([, loading, visible]) => {
+    if (visible && !loading) scrollMsDetailToBottom()
+  },
+  { flush: 'post' }
+)
 
 const switchView = (mode: 'sessions' | 'messages') => {
   viewMode.value = mode
@@ -412,7 +428,7 @@ const checkScreenSize = () => {
                   <span class="ms__detail-name">{{ activeSession.buyerName || '未知买家' }}</span>
                   <span v-if="activeSession.xyGoodsId" class="ms__detail-goods">商品 {{ activeSession.xyGoodsId }}</span>
                 </div>
-                <div class="ms__detail-body">
+                <div ref="msDetailBodyRef" class="ms__detail-body">
                   <div v-if="contextLoading" class="ms__loading">
                     <span class="ms__spinner"></span>加载中...
                   </div>
@@ -718,7 +734,7 @@ const checkScreenSize = () => {
             商品 {{ activeSession.xyGoodsId }}
           </span>
         </div>
-        <div class="ms__detail-body mobile-session-detail__body">
+        <div ref="msDetailBodyRef" class="ms__detail-body mobile-session-detail__body">
           <div v-if="contextLoading" class="ms__loading">
             <span class="ms__spinner"></span>加载中...
           </div>

@@ -775,7 +775,7 @@ const formatCompareAmount = (v: number): string => {
                 <div class="faq-item__chevron"><IconChevronDown /></div>
               </button>
               <div class="faq-item__body">
-                <p class="faq-item__answer">{{ faq.answer }}</p>
+                <div class="faq-item__answer"><p>{{ faq.answer }}</p></div>
               </div>
             </div>
           </div>
