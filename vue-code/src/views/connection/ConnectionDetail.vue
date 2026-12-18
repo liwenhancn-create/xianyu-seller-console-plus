@@ -733,7 +733,7 @@ onBeforeUnmount(() => {
 /* Capability Cards */
 .cap-section {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -741,6 +741,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   padding: 14px 16px;
   border-radius: var(--radius-sm);
   border: 1px solid;
@@ -794,6 +795,8 @@ onBeforeUnmount(() => {
   font-size: 12px;
   color: var(--text-2);
   line-height: 1.3;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .page__account-name {

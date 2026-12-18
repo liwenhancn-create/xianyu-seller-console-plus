@@ -120,7 +120,7 @@ const goHandle = (item: TodoItem) => {
       void router.push({ path: '/pending-orders' })
       break
     case 'pendingReply':
-      void router.push({ path: '/messages' })
+      void router.push({ path: '/messages', query: { xianyuAccountId: String(item.accountId), sid: item.id } })
       break
     case 'pendingReview':
       void router.push({ path: '/orders' })
@@ -150,7 +150,7 @@ const formatTime = (t?: string | null): string => {
           <input type="checkbox" v-model="autoRefresh" @change="toggleAutoRefresh" />
           <span>自动刷新</span>
         </label>
-        <select v-model.number="refreshInterval" @change="toggleAutoRefresh" class="todo__interval" :disabled="!autoRefresh">
+        <select v-model.number="refreshInterval" @change="toggleAutoRefresh" class="todo__interval" :disabled="!autoRefresh" :title="autoRefresh ? '自动刷新间隔' : '勾选「自动刷新」后可调整间隔'">
           <option v-for="s in refreshOptions" :key="s" :value="s">{{ s }}s</option>
         </select>
         <button class="todo__refresh-btn" @click="load" :disabled="loading" title="刷新待办" aria-label="刷新待办">
@@ -203,11 +203,11 @@ const formatTime = (t?: string | null): string => {
               <span class="todo__card-value">{{ item.accountName }}</span>
             </div>
             <div class="todo__card-line">
-              <span class="todo__card-label">标题</span>
+              <span class="todo__card-label">{{ item.type === 'pendingReply' ? '买家' : '标题' }}</span>
               <span class="todo__card-value todo__card-value--title">{{ item.title }}</span>
             </div>
             <div v-if="item.description" class="todo__card-line">
-              <span class="todo__card-label">买家</span>
+              <span class="todo__card-label">{{ item.type === 'pendingReply' ? '消息' : '买家' }}</span>
               <span class="todo__card-value">{{ item.description }}</span>
             </div>
             <div v-if="item.extra" class="todo__card-line">
@@ -234,6 +234,7 @@ const formatTime = (t?: string | null): string => {
 .todo__toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); cursor: pointer; user-select: none; }
 .todo__toggle input { width: 14px; height: 14px; }
 .todo__interval { padding: 4px 8px; font-size: 12px; border-radius: var(--radius-xs); border: 1px solid var(--glass-border); background: var(--glass-bg-soft); color: var(--text-1); }
+.todo__interval:disabled { opacity: .5; cursor: not-allowed; }
 .todo__refresh-btn { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--glass-bg-soft); color: var(--text-2); cursor: pointer; transition: all .15s; }
 .todo__refresh-btn:hover { background: var(--bg-active); color: var(--brand-500); }
 .todo__refresh-btn:disabled { opacity: .5; cursor: not-allowed; }
@@ -245,7 +246,7 @@ const formatTime = (t?: string | null): string => {
 .todo__retry { padding: 6px 18px; font-size: 13px; font-weight: 500; color: var(--brand-500); background: var(--glass-bg-strong); border: 1px solid var(--glass-border); border-radius: var(--radius-pill); cursor: pointer; }
 .todo__empty { padding: 60px 20px; text-align: center; color: var(--text-3); font-size: 14px; }
 
-.todo__summary { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 12px; margin-bottom: 20px; }
+.todo__summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 104px; gap: 12px; margin-bottom: 20px; }
 .todo__summary-card, .todo__summary-total {
   display: flex; align-items: center; gap: 12px;
   padding: 16px; border-radius: var(--radius-md);
@@ -266,7 +267,7 @@ const formatTime = (t?: string | null): string => {
 .todo__summary-meta { display: flex; flex-direction: column; }
 .todo__summary-label { font-size: 12px; color: var(--text-2); }
 .todo__summary-count { font-size: 22px; font-weight: 700; color: var(--text-1); line-height: 1.1; }
-.todo__summary-total { cursor: default; flex-direction: column; align-items: flex-start; }
+.todo__summary-total { cursor: default; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; }
 .todo__summary-total-count { font-size: 26px; font-weight: 700; color: var(--brand-500); line-height: 1.1; }
 
 .todo__tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -299,7 +300,8 @@ const formatTime = (t?: string | null): string => {
 @media (max-width: 768px) {
   .todo { padding: 16px 12px; }
   .todo__title { font-size: 18px; }
-  .todo__summary { grid-template-columns: repeat(2, 1fr); }
+  .todo__summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .todo__summary-total { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
   .todo__header { flex-direction: column; align-items: flex-start; gap: 10px; }
 }
 @media (prefers-reduced-transparency: reduce) {

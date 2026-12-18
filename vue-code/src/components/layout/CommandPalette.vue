@@ -13,6 +13,7 @@ const input = ref<HTMLInputElement | null>(null)
 const activeIndex = ref(0)
 
 const commands: CommandItem[] = [
+  { path: '/todo', label: '待办中心', group: '工作台', keywords: 'todo 待办 待发货 待回复 待处理' },
   { path: '/dashboard', label: '数据面板', group: '工作台', keywords: 'dashboard stats 数据 统计 首页' },
   { path: '/accounts', label: '闲鱼账号', group: '工作台', keywords: 'account 账号 cookie' },
   { path: '/connection', label: '连接管理', group: '工作台', keywords: 'connection websocket 连接 状态' },
@@ -20,11 +21,19 @@ const commands: CommandItem[] = [
   { path: '/messages', label: '消息管理', group: '工作台', keywords: 'message 消息 会话' },
   { path: '/kami-config', label: '卡密仓库', group: '自动化', keywords: 'kami 卡密 库存' },
   { path: '/auto-delivery', label: '自动发货', group: '自动化', keywords: 'delivery 发货 自动' },
+  { path: '/delivery-templates', label: '发货模板', group: '自动化', keywords: 'template 模板 发货 话术' },
   { path: '/orders', label: '发货记录', group: '自动化', keywords: 'order 订单 发货 记录' },
+  { path: '/pending-orders', label: '待发货订单', group: '自动化', keywords: 'pending 待发货 订单' },
   { path: '/auto-reply', label: '自动回复', group: '自动化', keywords: 'reply ai 回复 智能' },
+  { path: '/reviews', label: '自动评价', group: '自动化', keywords: 'review 评价 好评' },
   { path: '/operation-log', label: '操作日志', group: '系统', keywords: 'log 日志 审计' },
   { path: '/commands', label: '命令中心', group: '系统', keywords: 'command 命令 mcp 开放能力 执行' },
-  { path: '/settings', label: '系统设置', group: '系统', keywords: 'settings 设置 配置 备份' }
+  { path: '/jobs', label: '任务中心', group: '系统', keywords: 'job 任务 队列 后台' },
+  { path: '/schedule-tasks', label: '计划任务', group: '系统', keywords: 'schedule 计划 定时 任务' },
+  { path: '/settings', label: '系统设置', group: '系统', keywords: 'settings 设置 配置 备份' },
+  { path: '/monitoring', label: '监控中心', group: '运维与集成', keywords: 'monitoring 监控 告警 健康' },
+  { path: '/similar-projects', label: '同类资源', group: '运维与集成', keywords: 'similar 同类 资源 项目' },
+  { path: '/webhooks', label: 'Webhook', group: '运维与集成', keywords: 'webhook 回调 通知 集成' }
 ]
 
 const results = computed(() => {

@@ -72,6 +72,50 @@ export function useMsgSessions(selectedAccountId: { value: number | null }) {
     loadSessions(page)
   }
 
+  /** 静默刷新当前会话详情（轮询用，不显示 loading 占位，不打断输入） */
+  const refreshContextSilently = async (sid: string) => {
+    if (!selectedAccountId.value || contextLoading.value) return
+    try {
+      const response = await getContextMessages({
+        sid,
+        xianyuAccountId: selectedAccountId.value ?? undefined,
+        limit: 50
+      })
+      if ((response.code === 0 || response.code === 200) && activeSession.value?.sid === sid) {
+        contextMessages.value = sortByTimeAsc((response.data as ChatMessage[]) || [])
+      }
+    } catch (error) {
+      console.debug('静默刷新会话消息失败:', error)
+    }
+  }
+
+  /** 静默刷新当前页会话列表，并同步会话摘要与聊天窗 */
+  const refreshSessionsSilently = async () => {
+    if (!selectedAccountId.value || sessionLoading.value || sendingReply.value) return
+    const accountId = selectedAccountId.value
+    try {
+      const response = await getMsgSessions({
+        xianyuAccountId: accountId,
+        keyword: sessionKeyword.value || undefined,
+        pageNum: sessionPage.value,
+        pageSize: sessionPageSize.value
+      })
+      if (accountId !== selectedAccountId.value) return
+      if (response.code === 0 || response.code === 200) {
+        const list = response.data?.list || []
+        sessionList.value = list
+        sessionTotal.value = response.data?.totalCount || 0
+        if (activeSession.value) {
+          const fresh = list.find(s => s.sid === activeSession.value?.sid)
+          if (fresh) activeSession.value = fresh
+          await refreshContextSilently(activeSession.value.sid)
+        }
+      }
+    } catch (error) {
+      console.debug('静默刷新会话列表失败:', error)
+    }
+  }
+
   // ---- 会话详情 ----
   const openSession = async (session: MsgSession) => {
     activeSession.value = session
@@ -210,6 +254,7 @@ export function useMsgSessions(selectedAccountId: { value: number | null }) {
     loadSessions,
     searchSessions,
     handleSessionPageChange,
+    refreshSessionsSilently,
     openSession,
     closeSession,
     loadContext,

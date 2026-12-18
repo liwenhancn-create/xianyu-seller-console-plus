@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, nextTick, ref, watch, inject, defineComponent, h, type Component } from 'vue'
+import { useRoute } from 'vue-router'
 import { useVisibilityPolling } from '@/composables/useVisibilityPolling'
 import { accountDisplayName } from '@/utils'
 import { useMessageManager } from './useMessageManager'
@@ -62,10 +63,13 @@ const {
   loadSessions,
   searchSessions,
   handleSessionPageChange,
+  refreshSessionsSilently,
   openSession,
   closeSession,
   sendReply
 } = useMsgSessions(selectedAccountId)
+
+const route = useRoute()
 
 // 视图切换：sessions（会话） / messages（消息）
 const viewMode = ref<'sessions' | 'messages'>('sessions')
@@ -96,9 +100,33 @@ const switchView = (mode: 'sessions' | 'messages') => {
 // 账号切换时刷新会话
 const handleAccountChangeWithSessions = () => {
   handleAccountChange()
+  closeSession()
   if (viewMode.value === 'sessions') {
-    loadSessions(1)
+    void loadSessions(1)
   }
+}
+
+// 刷新当前视图：会话视图刷新会话列表 + 当前聊天窗，消息视图刷新消息列表
+const refreshCurrentView = () => {
+  if (viewMode.value === 'sessions') {
+    if (!selectedAccountId.value) return
+    void loadSessions(sessionPage.value)
+  } else {
+    void loadMessages()
+  }
+}
+
+// 从待办中心带 sid 跳转过来时，定位到对应会话
+const openSessionBySid = async (sid: string) => {
+  await loadSessions(1)
+  let found = sessionList.value.find(s => s.sid === sid)
+  let page = 1
+  while (!found && page < sessionTotalPages.value && page < 10) {
+    page += 1
+    await loadSessions(page)
+    found = sessionList.value.find(s => s.sid === sid)
+  }
+  if (found) await openSession(found)
 }
 
 // 会话详情消息方向：我方发送（999/888/997/887 或发送者为当前账号）
@@ -164,7 +192,7 @@ const HeaderSelectors = defineComponent({
           onChange: (e: Event) => {
             const val = (e.target as HTMLSelectElement).value
             selectedAccountId.value = val ? parseInt(val) : null
-            handleAccountChange()
+            handleAccountChangeWithSessions()
           }
         }, [
           h('option', { value: '', disabled: true, selected: !selectedAccountId.value }, '账号'),
@@ -193,7 +221,7 @@ const HeaderSelectors = defineComponent({
       h('button', {
         class: ['header-refresh-btn', { 'header-refresh-btn--loading': loading.value }],
         disabled: loading.value,
-        onClick: loadMessages
+        onClick: refreshCurrentView
       }, [
         h(IconRefresh, { class: 'header-refresh-icon' })
       ])
@@ -206,7 +234,15 @@ const autoRefreshInterval = ref(3000)
 useVisibilityPolling({
   enabled: autoRefreshEnabled,
   intervalMs: autoRefreshInterval,
-  tick: () => { if (selectedAccountId.value) loadMessages(true) }
+  tick: () => {
+    if (!selectedAccountId.value) return
+    if (viewMode.value === 'sessions' && !(isMobile.value && mobileView.value === 'messages')) {
+      // 会话视图：静默刷新会话列表与当前聊天窗，新消息无需手动刷新即可同步
+      void refreshSessionsSilently()
+    } else {
+      void loadMessages(true)
+    }
+  }
 })
 
 onMounted(async () => {
@@ -216,9 +252,21 @@ onMounted(async () => {
     setHeaderContent(HeaderSelectors)
   }
   await loadAccounts()
+  // 从待办中心「处理」跳转：切到对应账号
+  const queryAccountId = Number(route.query.xianyuAccountId)
+  if (queryAccountId && accounts.value.some(a => a.id === queryAccountId) && queryAccountId !== selectedAccountId.value) {
+    selectedAccountId.value = queryAccountId
+    handleAccountChange()
+    closeSession()
+  }
+  const querySid = typeof route.query.sid === 'string' ? route.query.sid : ''
   // 默认会话视图，账号加载完后加载会话
   if (viewMode.value === 'sessions') {
-    await loadSessions()
+    if (querySid) {
+      await openSessionBySid(querySid)
+    } else {
+      await loadSessions()
+    }
   }
   // 账号加载完后重新注入，确保选项渲染
   if (setHeaderContent) {
@@ -271,7 +319,7 @@ const checkScreenSize = () => {
             class="btn btn--secondary"
             :class="{ 'btn--loading': loading }"
             :disabled="loading"
-            @click="loadMessages()"
+            @click="refreshCurrentView"
           >
             <IconRefresh />
             <span>刷新</span>

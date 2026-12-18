@@ -138,7 +138,8 @@ const setHeaderContent = inject<(content: Component | null) => void>('setHeaderC
 
 const HeaderSelectors = defineComponent({
   setup() {
-    return () => h('div', { class: 'header-selectors' }, [
+    // 桌面端页面头部已有账号选择器，仅在移动端（页面头部隐藏时）注入顶栏选择器，避免重复
+    return () => (isMobile.value ? h('div', { class: 'header-selectors' }, [
       h('div', { class: 'header-select-wrap' }, [
         h('select', {
           class: 'header-select',
@@ -158,7 +159,7 @@ const HeaderSelectors = defineComponent({
         ]),
         h(IconChevronDown, { class: 'header-select-icon' })
       ])
-    ])
+    ]) : null)
   }
 })
 
@@ -463,7 +464,24 @@ onMounted(() => {
                 <input
                   type="checkbox"
                   :checked="selectedGoods.xianyuAutoReplyOn === 1"
-                  @change="toggleAutoReply(($event.target as HTMLInputElement).checked)"
+                  @change="toggleAutoReply(($event.target as HTMLInputElement).checked, $event)"
+                />
+                <span class="ar__switch-track"></span>
+                <span class="ar__switch-thumb"></span>
+              </label>
+            </div>
+
+            <!-- 人工确认模式（AI 回复草稿需人工确认后才发送，仅在 AI 回复开启时可配） -->
+            <div v-if="selectedGoods.xianyuAutoReplyOn === 1" class="ar__toggle-row">
+              <div class="ar__toggle-info">
+                <div class="ar__toggle-label">人工确认模式</div>
+                <div class="ar__toggle-hint">AI生成回复草稿后不自动发送，需在“待人工确认”中确认/编辑后再发送</div>
+              </div>
+              <label class="ar__switch">
+                <input
+                  type="checkbox"
+                  :checked="selectedGoods.replyManualConfirmOn === 1"
+                  @change="toggleManualConfirm(($event.target as HTMLInputElement).checked)"
                 />
                 <span class="ar__switch-track"></span>
                 <span class="ar__switch-thumb"></span>
@@ -547,22 +565,6 @@ onMounted(() => {
               </div>
             </div>
           </div>
-            <div class="ar__toggle-row">
-              <div class="ar__toggle-info">
-                <div class="ar__toggle-label">人工确认模式</div>
-                <div class="ar__toggle-hint">AI生成回复草稿后不自动发送，需在"待人工确认"中确认/编辑后再发送</div>
-              </div>
-              <label class="ar__switch">
-                <input
-                  type="checkbox"
-                  :checked="selectedGoods.replyManualConfirmOn === 1"
-                  @change="toggleManualConfirm(($event.target as HTMLInputElement).checked)"
-                />
-                <span class="ar__switch-track"></span>
-                <span class="ar__switch-thumb"></span>
-              </label>
-            </div>
-
           <!-- Keyword Reply Config -->
           <div v-if="replyModeTab === 'keyword'" class="ar__config-section">
             <div class="ar__toggle-row">
@@ -870,7 +872,7 @@ onMounted(() => {
                 <button
                   class="btn btn--primary"
                   :class="{ 'btn--loading': uploading }"
-                  :disabled="uploading"
+                  :disabled="uploading || !dataContent.trim()"
                   @click="handleUploadData"
                 >
                   <IconCheck />

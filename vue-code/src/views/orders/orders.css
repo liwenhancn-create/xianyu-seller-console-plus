@@ -42,8 +42,9 @@
 /* --- Header --- */
 .orders__header {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--d-space-3);
   margin-bottom: var(--d-space-4);
   flex-shrink: 0;
 }
@@ -52,6 +53,8 @@
   display: flex;
   align-items: center;
   gap: var(--d-space-3);
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .orders__title-icon {
@@ -77,6 +80,7 @@
 
 .orders__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--d-space-2);
   align-items: center;
 }
@@ -223,12 +227,21 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  flex: 1 1 200px;
+  min-width: 150px;
+  max-width: 320px;
+}
+
+.orders__input {
+  width: 100%;
+  min-width: 0;
 }
 
 .orders__input {
   appearance: none;
   -webkit-appearance: none;
   height: 36px;
+  width: 100%;
   padding: 0 var(--d-space-4);
   font-size: 13px;
   font-weight: 400;
@@ -238,7 +251,7 @@
   border-radius: var(--d-radius-sm);
   transition: all var(--d-transition);
   outline: none;
-  min-width: 160px;
+  min-width: 0;
   font-family: inherit;
 }
 
@@ -299,6 +312,8 @@
   font-size: 13px;
   color: var(--d-text-tertiary);
   margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* --- Body Layout --- */

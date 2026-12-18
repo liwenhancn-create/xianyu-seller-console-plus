@@ -67,7 +67,7 @@ public class DiagnosticBundleService {
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern DATE_DIR = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
-    @Value("${app.version:3.5.37}")
+    @Value("${app.version:3.5.38}")
     private String version;
 
     @Autowired(required = false)

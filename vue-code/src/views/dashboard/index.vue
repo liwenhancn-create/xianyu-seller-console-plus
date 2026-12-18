@@ -132,7 +132,12 @@ const loadDataPanel = async () => {
     if (trendRes && (trendRes.code === 200 || trendRes.code === 0) && trendRes.data) {
       trendData.value = trendRes.data
     }
+    // 账号对比、关键词命中、操作健康度、失败原因都必须跟随顶部所选统计日期，
+    // 否则切到「今日」时这些卡片仍停留在后端默认的昨日数据。
     void loadAccountCompare()
+    void loadKeywordRank()
+    void loadOperationStats()
+    void loadFailureRank()
   } catch (e) {
     console.error('加载数据面板失败:', e)
   } finally {
@@ -174,6 +179,22 @@ const setQuickDate = (quick: 'today' | 'yesterday') => {
   dateQuick.value = quick
   selectedDate.value = quick === 'today' ? getToday() : getYesterday()
   refreshSelectedDate()
+}
+
+const dateScopeLabel = computed(() => {
+  if (selectedDate.value === getToday()) return '今日'
+  if (selectedDate.value === getYesterday()) return '昨日'
+  return '所选日期'
+})
+const dateScopeText = computed(() => `${selectedDate.value}（${dateScopeLabel.value}）`)
+const trendRangeLabel = computed(() => {
+  const dates = trendData.value.dates
+  if (!dates.length) return ''
+  return `${dates[0]} ~ ${dates[dates.length - 1]}`
+})
+
+const goOperationLog = () => {
+  void router.push({ path: '/operation-log', query: { status: '0' } })
 }
 
 const deliveryTotal = computed(() => dataPanelStats.value.deliverySuccessCount + dataPanelStats.value.deliveryFailCount)
@@ -524,9 +545,11 @@ const keywordRankLoading = ref(false)
 const keywordRank = ref<KeywordRankData>({ items: [], totalHits: 0 })
 
 const loadKeywordRank = async () => {
+  const date = selectedDate.value
   keywordRankLoading.value = true
   try {
-    const res = await getKeywordRank(undefined, 10)
+    const res = await getKeywordRank(date, 10)
+    if (date !== selectedDate.value) return
     if (res && (res.code === 200 || res.code === 0) && res.data) {
       keywordRank.value = res.data
     }
@@ -542,9 +565,11 @@ const operationStatsLoading = ref(false)
 const operationStats = ref<OperationStatsData>({ types: [], totalOperations: 0, totalSuccess: 0, totalFail: 0, totalPartial: 0, successRate: 0 })
 
 const loadOperationStats = async () => {
+  const date = selectedDate.value
   operationStatsLoading.value = true
   try {
-    const res = await getOperationStats(undefined, 10)
+    const res = await getOperationStats(date, 10)
+    if (date !== selectedDate.value) return
     if (res && (res.code === 200 || res.code === 0) && res.data) {
       operationStats.value = res.data
     }
@@ -555,8 +580,14 @@ const loadOperationStats = async () => {
   }
 }
 
-// 操作类型 → 中文标签
+// 操作类型 → 中文标签（同时覆盖生产库里的简写 code，避免榜单直接露出英文枚举）
 const operationTypeLabels: Record<string, string> = {
+  UPDATE: '保活更新',
+  REFRESH: '凭证刷新',
+  VERIFY: '登录校验',
+  RECONNECT: 'WS重连',
+  CONNECT: 'WS连接',
+  DISCONNECT: 'WS断开',
   LOGIN: '扫码登录',
   WEBSOCKET_CONNECT: 'WS连接',
   WEBSOCKET_DISCONNECT: 'WS断开',
@@ -575,7 +606,7 @@ const operationTypeLabels: Record<string, string> = {
 }
 
 const operationTypeLabel = (type: string): string => {
-  return operationTypeLabels[type] || type
+  return operationTypeLabels[type] || '其他操作'
 }
 
 // 成功率颜色：>=95 绿，>=80 橙，否则红
@@ -597,9 +628,11 @@ const failureRankLoading = ref(false)
 const failureRank = ref<FailureRankData>({ items: [], totalFailures: 0 })
 
 const loadFailureRank = async () => {
+  const date = selectedDate.value
   failureRankLoading.value = true
   try {
-    const res = await getFailureRank(undefined, 10)
+    const res = await getFailureRank(date, 10)
+    if (date !== selectedDate.value) return
     if (res && (res.code === 200 || res.code === 0) && res.data) {
       failureRank.value = res.data
     }
@@ -608,6 +641,20 @@ const loadFailureRank = async () => {
   } finally {
     failureRankLoading.value = false
   }
+}
+
+// 失败原因展示清洗：把域名/URL/临时目录路径/异常堆栈压成一行中文摘要，
+// 原文保留到 title 悬浮提示里，避免数据面板直接露出英文 code 与本地路径。
+const formatFailureReason = (reason?: string | null): string => {
+  const raw = (reason || '').trim()
+  if (!raw) return '未知原因'
+  if (/ERR_NAME_NOT_RESOLVED/i.test(raw)) return '域名解析失败，无法连接闲鱼登录页'
+  if (/ERR_INTERNET_DISCONNECTED/i.test(raw)) return '本机网络已断开，连接失败'
+  if (/passport\.goofish\.com/i.test(raw)) return '无法访问闲鱼登录页（passport.goofish.com）'
+  if (/Remote host terminated the handshake/i.test(raw)) return '远程主机中断了 TLS 握手'
+  if (/[\\/](Users|Temp|AppData)[\\/]|https?:\/\//i.test(raw)) return '访问闲鱼页面失败（详情见悬浮提示）'
+  const firstLine = raw.split(/\r?\n/)[0]?.trim() || raw
+  return firstLine.length > 36 ? firstLine.slice(0, 36) + '…' : firstLine
 }
 
 // 失败原因关联操作类型 → 中文标签（逗号分隔）
@@ -804,7 +851,12 @@ const formatCompareAmount = (v: number): string => {
           <span>正在加载数据...</span>
         </div>
         <div class="dp__header">
-          <h1 class="dp__title">数据面板</h1>
+          <div class="dp__title-wrap">
+            <h1 class="dp__title">数据面板</h1>
+            <p class="dp__date-caption">
+              统计日期：<strong>{{ dateScopeText }}</strong>（订单数、发货情况、AI回复、关键词命中、操作健康度、失败原因、账号对比均按此日期统计）
+            </p>
+          </div>
           <div class="dp__date-bar">
             <button
               class="dp__quick-btn"
@@ -871,6 +923,7 @@ const formatCompareAmount = (v: number): string => {
               <div class="dp__revenue-label">
                 <IconFire />
                 <span>本助手为你打理销售额：</span>
+                <span class="dp__scope-chip">全部时间累计</span>
               </div>
               <div class="dp__revenue-tip-wrap">
                 <IconHelp class="dp__revenue-tip-icon" />
@@ -891,7 +944,10 @@ const formatCompareAmount = (v: number): string => {
             <span>正在加载销售趋势...</span>
           </div>
           <div class="dp__sales-header">
-            <span class="dp__chart-title">销售额趋势</span>
+            <div class="dp__chart-title-row">
+              <span class="dp__chart-title">销售额趋势</span>
+              <span class="dp__scope-chip">{{ salesDimension === 'day' ? '按日' : salesDimension === 'week' ? '按周' : '按月' }} · {{ salesStartDate }} ~ {{ salesEndDate }}</span>
+            </div>
             <div class="dp__sales-controls">
               <div class="dp__chart-toggle">
                 <button :class="['dp__toggle-btn', { 'dp__toggle-btn--active': salesDimension === 'day' }]" :disabled="salesLoading" @click="switchSalesDimension('day')">日</button>
@@ -964,7 +1020,10 @@ const formatCompareAmount = (v: number): string => {
           <!-- 发货情况 -->
           <div class="dp__chart-card">
             <div class="dp__chart-head">
-              <span class="dp__chart-title">发货情况</span>
+              <div class="dp__chart-title-row">
+                <span class="dp__chart-title">发货情况</span>
+                <span class="dp__scope-chip">{{ deliveryChartMode === 'bar' ? `按 ${dateScopeText}` : `近 7 天趋势 ${trendRangeLabel}` }}</span>
+              </div>
               <div class="dp__chart-toggle">
                 <button :class="['dp__toggle-btn', { 'dp__toggle-btn--active': deliveryChartMode === 'bar' }]" @click="deliveryChartMode = 'bar'">柱状</button>
                 <button :class="['dp__toggle-btn', { 'dp__toggle-btn--active': deliveryChartMode === 'line' }]" @click="deliveryChartMode = 'line'">折线</button>
@@ -1024,7 +1083,10 @@ const formatCompareAmount = (v: number): string => {
           <!-- AI回复 -->
           <div class="dp__chart-card">
             <div class="dp__chart-head">
-              <span class="dp__chart-title">AI自动回复</span>
+              <div class="dp__chart-title-row">
+                <span class="dp__chart-title">AI自动回复</span>
+                <span class="dp__scope-chip">{{ aiChartMode === 'bar' ? `按 ${dateScopeText}` : `近 7 天趋势 ${trendRangeLabel}` }}</span>
+              </div>
               <div class="dp__chart-toggle">
                 <button :class="['dp__toggle-btn', { 'dp__toggle-btn--active': aiChartMode === 'bar' }]" @click="aiChartMode = 'bar'">柱状</button>
                 <button :class="['dp__toggle-btn', { 'dp__toggle-btn--active': aiChartMode === 'line' }]" @click="aiChartMode = 'line'">折线</button>
@@ -1077,7 +1139,10 @@ const formatCompareAmount = (v: number): string => {
           <!-- 成交 TOP -->
           <div class="dp__chart-card dp__rank-card">
             <div class="dp__chart-head">
-              <span class="dp__chart-title">成交 TOP 商品</span>
+              <div class="dp__chart-title-row">
+                <span class="dp__chart-title">成交 TOP 商品</span>
+                <span class="dp__scope-chip">全部时间</span>
+              </div>
               <span class="dp__rank-badge dp__rank-badge--success">按订单数</span>
             </div>
             <div v-if="goodsRankLoading" class="dp__rank-empty">加载中…</div>
@@ -1094,6 +1159,7 @@ const formatCompareAmount = (v: number): string => {
                     <div class="dp__bar-fill dp__bar-fill--rank" :style="{ width: (item.count / rankMaxCount(goodsRank.orderRank) * 100) + '%' }"></div>
                   </div>
                   <div class="dp__rank-row-foot">
+                    <span class="dp__rank-id" :title="`商品 ID：${item.goodsId}`">ID {{ item.goodsId }}</span>
                     <span class="dp__rank-amount">¥{{ formatAmount(item.amount) }}</span>
                   </div>
                 </div>
@@ -1104,7 +1170,10 @@ const formatCompareAmount = (v: number): string => {
           <!-- 咨询 TOP -->
           <div class="dp__chart-card dp__rank-card">
             <div class="dp__chart-head">
-              <span class="dp__chart-title">咨询 TOP 商品</span>
+              <div class="dp__chart-title-row">
+                <span class="dp__chart-title">咨询 TOP 商品</span>
+                <span class="dp__scope-chip">全部时间</span>
+              </div>
               <span class="dp__rank-badge dp__rank-badge--warning">按消息数</span>
             </div>
             <div v-if="goodsRankLoading" class="dp__rank-empty">加载中…</div>
@@ -1120,6 +1189,9 @@ const formatCompareAmount = (v: number): string => {
                   <div class="dp__bar-track">
                     <div class="dp__bar-fill dp__bar-fill--rank dp__bar-fill--warning" :style="{ width: (item.count / rankMaxCount(goodsRank.inquiryRank) * 100) + '%' }"></div>
                   </div>
+                  <div class="dp__rank-row-foot">
+                    <span class="dp__rank-id" :title="`商品 ID：${item.goodsId}`">ID {{ item.goodsId }}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1128,7 +1200,10 @@ const formatCompareAmount = (v: number): string => {
           <!-- 关键词命中 TOP -->
           <div class="dp__chart-card dp__rank-card">
             <div class="dp__chart-head">
-              <span class="dp__chart-title">关键词命中 TOP</span>
+              <div class="dp__chart-title-row">
+                <span class="dp__chart-title">关键词命中 TOP</span>
+                <span class="dp__scope-chip">{{ dateScopeText }}</span>
+              </div>
               <span class="dp__rank-badge dp__rank-badge--info">自动回复</span>
             </div>
             <div v-if="keywordRankLoading" class="dp__rank-empty">加载中…</div>
@@ -1163,8 +1238,16 @@ const formatCompareAmount = (v: number): string => {
           <!-- 操作健康度 -->
           <div class="dp__chart-card dp__rank-card">
             <div class="dp__chart-head">
-              <span class="dp__chart-title">操作健康度</span>
-              <span class="dp__rank-badge dp__rank-badge--success">成功率 {{ operationStats.successRate }}%</span>
+              <div class="dp__chart-title-row">
+                <span class="dp__chart-title">操作健康度</span>
+                <span class="dp__scope-chip">{{ dateScopeText }}</span>
+              </div>
+              <button
+                type="button"
+                class="dp__rank-badge dp__rank-badge--success dp__rank-badge--link"
+                title="点击到操作日志查看失败明细"
+                @click="goOperationLog"
+              >成功率 {{ operationStats.successRate }}% ›</button>
             </div>
             <div v-if="operationStatsLoading" class="dp__rank-empty">加载中…</div>
             <div v-else-if="!operationStats.types.length" class="dp__rank-empty">暂无操作数据</div>
@@ -1179,7 +1262,7 @@ const formatCompareAmount = (v: number): string => {
                   <span class="dp__rank-no" :class="rankNoClass(i)">{{ i + 1 }}</span>
                   <div class="dp__rank-main">
                     <div class="dp__rank-row-head">
-                      <span class="dp__rank-name" :title="item.type">{{ operationTypeLabel(item.type) }}</span>
+                      <span class="dp__rank-name" :title="`${operationTypeLabel(item.type)}（${item.type}）`">{{ operationTypeLabel(item.type) }}</span>
                       <span class="dp__rank-count">{{ item.totalCount }} 次</span>
                     </div>
                     <div class="dp__bar-track">
@@ -1200,7 +1283,10 @@ const formatCompareAmount = (v: number): string => {
           <!-- 失败原因 TOP -->
           <div class="dp__chart-card dp__rank-card">
             <div class="dp__chart-head">
-              <span class="dp__chart-title">失败原因 TOP</span>
+              <div class="dp__chart-title-row">
+                <span class="dp__chart-title">失败原因 TOP</span>
+                <span class="dp__scope-chip">{{ dateScopeText }}</span>
+              </div>
               <span class="dp__rank-badge dp__rank-badge--danger">诊断</span>
             </div>
             <div v-if="failureRankLoading" class="dp__rank-empty">加载中…</div>
@@ -1214,7 +1300,7 @@ const formatCompareAmount = (v: number): string => {
                   <span class="dp__rank-no" :class="rankNoClass(i)">{{ i + 1 }}</span>
                   <div class="dp__rank-main">
                     <div class="dp__rank-row-head">
-                      <span class="dp__rank-name" :title="item.reason">{{ truncateTitle(item.reason, 18) }}</span>
+                      <span class="dp__rank-name" :title="item.reason">{{ formatFailureReason(item.reason) }}</span>
                       <span class="dp__rank-count">{{ item.failCount }} 次</span>
                     </div>
                     <div class="dp__bar-track">
@@ -1231,7 +1317,10 @@ const formatCompareAmount = (v: number): string => {
         </div>
         <div class="dp__chart-card dp__compare-card">
           <div class="dp__chart-head">
-            <span class="dp__chart-title">账号对比</span>
+            <div class="dp__chart-title-row">
+              <span class="dp__chart-title">账号对比</span>
+              <span class="dp__scope-chip">{{ dateScopeText }}</span>
+            </div>
             <span class="dp__rank-badge dp__rank-badge--info">按订单数</span>
           </div>
           <div v-if="accountCompareLoading" class="dp__rank-empty">加载中…</div>
@@ -1651,6 +1740,78 @@ const formatCompareAmount = (v: number): string => {
   font-size: 16px;
   font-weight: var(--weight-semibold);
   color: var(--text-1);
+}
+
+.dp__title-wrap {
+  min-width: 0;
+}
+
+.dp__date-caption {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.dp__date-caption strong {
+  color: var(--text-1);
+  font-weight: var(--weight-medium);
+}
+
+.dp__chart-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dp__scope-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--glass-bg-soft) 80%, transparent);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.dp__rank-id {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dp__rank-badge--link {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  cursor: pointer;
+  font-family: inherit;
+  line-height: inherit;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+@media (hover: hover) {
+  .dp__rank-badge--link:hover {
+    background: color-mix(in srgb, var(--success-500) 22%, transparent);
+    border-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+}
+
+.dp__rank-badge--link:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 2px;
 }
 
 .dp__chart-head {

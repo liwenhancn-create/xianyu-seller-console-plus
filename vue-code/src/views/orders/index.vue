@@ -74,7 +74,8 @@ const setHeaderContent = inject<(content: Component | null) => void>('setHeaderC
 
 const HeaderSelectors = defineComponent({
   setup() {
-    return () => h(OrderHeaderSelectors, {
+    // 桌面端页面头部已带账号选择、刷新、筛选；仅移动端（页面头部隐藏）才注入顶栏控件
+    return () => (isMobile.value ? h(OrderHeaderSelectors, {
       accounts: accounts.value,
       loading: loading.value,
       modelValue: selectedAccountId.value,
@@ -84,7 +85,7 @@ const HeaderSelectors = defineComponent({
       },
       onRefresh: loadOrders,
       onFilter: openFilterSheet
-    })
+    }) : null)
   }
 })
 
@@ -232,6 +233,9 @@ const handleExportExcel = async () => {
           <IconClipboard />
         </div>
         <h1 class="orders__title">发货记录</h1>
+        <span v-if="total > 0" class="orders__count">
+          共 {{ total }} 条
+        </span>
       </div>
       <div class="orders__actions">
         <div class="orders__select-wrap">
@@ -281,9 +285,6 @@ const handleExportExcel = async () => {
           >
             {{ queryParams.state === 0 ? '查看全部记录' : '待人工核对' }}
           </button>
-          <span v-if="total > 0" class="orders__count">
-            共 {{ total }} 条
-          </span>
         </template>
         <button
           class="btn btn--secondary"

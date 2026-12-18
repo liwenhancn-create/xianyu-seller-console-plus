@@ -189,17 +189,16 @@ const handleSingleDeliver = async (order: PendingOrder) => {
     </div>
 
     <div class="po__toolbar">
-      <label class="po__account-label" for="pending-orders-account">闲鱼账号</label>
-      <select id="pending-orders-account" v-model="selectedAccountId" @change="onAccountChange" class="po__select" :disabled="accounts.length === 0 || loading || autoDeliver || delivering">
-        <option v-for="a in accounts" :key="a.id" :value="Number(a.id)">
-          {{ accountDisplayName(a) }}
-        </option>
-      </select>
-      <span v-if="totalCount > 0" class="po__count">{{ totalCount }} 笔待发货</span>
-    </div>
-
-    <div class="po__controls">
-      <div class="po__control-group">
+      <div class="po__toolbar-group">
+        <label class="po__account-label" for="pending-orders-account">闲鱼账号</label>
+        <select id="pending-orders-account" v-model="selectedAccountId" @change="onAccountChange" class="po__select" :disabled="accounts.length === 0 || loading || autoDeliver || delivering">
+          <option v-for="a in accounts" :key="a.id" :value="Number(a.id)">
+            {{ accountDisplayName(a) }}
+          </option>
+        </select>
+        <span v-if="totalCount > 0" class="po__count">{{ totalCount }} 笔待发货</span>
+      </div>
+      <div class="po__toolbar-group po__toolbar-group--actions">
         <button class="po__refresh-btn" @click="loadOrders" :disabled="loading" title="刷新待发货订单" aria-label="刷新待发货订单">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 2v6h-6"/><path d="M2.5 22v-6h6"/><path d="M21.5 8A10 10 0 0 0 3.5 6"/><path d="M2.5 16A10 10 0 0 0 20.5 18"/></svg>
         </button>
@@ -207,18 +206,17 @@ const handleSingleDeliver = async (order: PendingOrder) => {
           <input type="checkbox" v-model="autoRefresh" @change="toggleAutoRefresh" />
           <span>自动刷新</span>
         </label>
-        <select v-model.number="refreshInterval" @change="onIntervalChange" class="po__interval-select" :disabled="!autoRefresh && !autoDeliver">
+        <select v-model.number="refreshInterval" @change="onIntervalChange" class="po__interval-select" :disabled="!autoRefresh && !autoDeliver" :title="(autoRefresh || autoDeliver) ? '刷新间隔' : '勾选「自动刷新」或「自动发货」后可调整间隔'">
           <option v-for="s in refreshOptions" :key="s" :value="s">{{ s }}s</option>
         </select>
-      </div>
-      <div class="po__control-group">
+        <span class="po__divider" aria-hidden="true"></span>
         <label class="po__toggle po__toggle--deliver">
           <input type="checkbox" v-model="autoDeliver" @change="toggleAutoDeliver" />
           <span>自动发货</span>
         </label>
-      </div>
-      <div v-if="lastDeliverCount !== null" class="po__deliver-result">
-        已发货 {{ lastDeliverCount }} 笔
+        <span v-if="lastDeliverCount !== null" class="po__deliver-result">
+          已发货 {{ lastDeliverCount }} 笔
+        </span>
       </div>
     </div>
 
@@ -278,21 +276,23 @@ const handleSingleDeliver = async (order: PendingOrder) => {
 .po { max-width: 960px; margin: 0 auto; padding: 24px 20px; }
 .po__header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
 .po__title { font-size: 22px; font-weight: 700; color: var(--c-text-1, var(--text-1)); letter-spacing: 0; }
-.po__toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.po__account-label { color: var(--text-2); font-size: 12px; font-weight: 600; }
-.po__select { padding: 8px 12px; font-size: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-1); background: var(--bg-elevated); color: var(--c-text-1, var(--text-1)); min-width: 180px; }
-.po__count { font-size: 13px; font-weight: 500; color: var(--c-accent, var(--brand-600)); padding: 4px 10px; border-radius: 8px; background: var(--bg-active); }
-.po__controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-1); background: var(--bg-elevated); }
-.po__control-group { display: flex; align-items: center; gap: 8px; }
-.po__toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--c-text-2, var(--text-2)); cursor: pointer; user-select: none; }
-.po__toggle input { width: 14px; height: 14px; }
+.po__toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 20px; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-1); background: var(--bg-elevated); }
+.po__toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.po__toolbar-group--actions { gap: 10px; }
+.po__account-label { color: var(--text-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.po__select { width: auto; max-width: 220px; min-width: 132px; height: 34px; padding: 0 10px; font-size: 13px; border-radius: 8px; border: 1px solid var(--border-1); background: var(--bg-elevated); color: var(--c-text-1, var(--text-1)); cursor: pointer; }
+.po__count { font-size: 12px; font-weight: 500; color: var(--c-accent, var(--brand-600)); padding: 3px 10px; border-radius: 8px; background: var(--bg-active); white-space: nowrap; }
+.po__toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--c-text-2, var(--text-2)); cursor: pointer; user-select: none; white-space: nowrap; }
+.po__toggle input { width: 15px; height: 15px; margin: 0; flex: 0 0 auto; accent-color: var(--brand-600); cursor: pointer; }
 .po__toggle--deliver span { font-weight: 600; color: var(--success-500); }
-.po__interval-select { padding: 4px 8px; font-size: 12px; border-radius: var(--radius-xs); border: 1px solid var(--border-1); background: var(--bg-elevated); }
-.po__refresh-btn { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border-1); background: var(--bg-elevated); color: var(--c-text-2, var(--text-2)); cursor: pointer; transition: all .15s; }
+.po__interval-select { width: auto; height: 30px; padding: 0 8px; font-size: 12px; border-radius: 8px; border: 1px solid var(--border-1); background: var(--bg-elevated); color: var(--text-1); cursor: pointer; }
+.po__interval-select:disabled { opacity: .5; cursor: not-allowed; }
+.po__divider { width: 1px; height: 18px; background: var(--border-1); flex: 0 0 auto; }
+.po__refresh-btn { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border-1); background: var(--bg-elevated); color: var(--c-text-2, var(--text-2)); cursor: pointer; transition: all .15s; }
 .po__refresh-btn:hover { background: var(--bg-active); color: var(--brand-600); border-color: var(--border-1); }
 .po__refresh-btn:disabled { opacity: .5; cursor: not-allowed; }
 
-.po__deliver-result { font-size: 12px; font-weight: 500; color: var(--success-500); padding: 4px 10px; border-radius: 8px; background: var(--success-50); }
+.po__deliver-result { font-size: 12px; font-weight: 500; color: var(--success-500); padding: 3px 10px; border-radius: 8px; background: var(--success-50); white-space: nowrap; }
 .po__state { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 60px 20px; color: var(--text-3); font-size: 14px; }
 .po__spinner { width: 18px; height: 18px; border: 2px solid var(--border-1); border-top-color: var(--brand-600); border-radius: 50%; animation: po-spin 0.6s linear infinite; }
 @keyframes po-spin { to { transform: rotate(360deg); } }
@@ -323,15 +323,15 @@ const handleSingleDeliver = async (order: PendingOrder) => {
   .po { padding: 16px 12px; }
   .po__title { font-size: 18px; }
   .po__card-body { grid-template-columns: 1fr; }
-  .po__select { min-width: 140px; }
-  .po__controls { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .po__toolbar { padding: 10px 12px; }
+  .po__select { flex: 1 1 140px; max-width: none; min-width: 0; }
+  .po__divider { display: none; }
 }
 
 /* ============================================================
    Liquid Glass Surfaces
    ============================================================ */
-.po__toolbar,
-.po__controls {
+.po__toolbar {
   background: var(--glass-bg);
   border-color: var(--glass-border);
   box-shadow: var(--glass-shadow);
@@ -400,7 +400,6 @@ const handleSingleDeliver = async (order: PendingOrder) => {
 
 @media (prefers-reduced-transparency: reduce) {
   .po__toolbar,
-  .po__controls,
   .po__select,
   .po__interval-select,
   .po__refresh-btn,

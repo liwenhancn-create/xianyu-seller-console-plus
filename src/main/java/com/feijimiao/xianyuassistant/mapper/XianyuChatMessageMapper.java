@@ -225,6 +225,8 @@ public interface XianyuChatMessageMapper {
             "       m.xy_goods_id AS xyGoodsId, " +
             "       m.msg_content AS lastContent, " +
             "       m.message_time AS lastTime, " +
+            "       m.sender_user_id AS lastSenderUserId, " +
+            "       m.content_type AS lastContentType, " +
             "       c.msg_count AS messageCount " +
             "FROM xianyu_chat_message m " +
             "INNER JOIN (" +

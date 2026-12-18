@@ -411,7 +411,7 @@ onMounted(loadData)
   font-size: var(--text-md);
 }
 
-.form-field input,
+.form-field input:not([type="checkbox"]):not([type="radio"]),
 .form-field select {
   width: 100%;
   min-height: 42px;
@@ -426,7 +426,7 @@ onMounted(loadData)
   box-sizing: border-box;
 }
 
-.form-field input:focus,
+.form-field input:not([type="checkbox"]):not([type="radio"]):focus,
 .form-field select:focus {
   border-color: var(--brand-600);
   box-shadow: 0 0 0 3px var(--ring-brand);
@@ -474,8 +474,21 @@ onMounted(loadData)
   background: var(--glass-bg);
 }
 
-.event-checkbox input {
+.event-checkbox input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
   accent-color: var(--brand-600);
+  cursor: pointer;
+}
+
+.event-checkbox span {
+  min-width: 0;
+  line-height: 1.4;
 }
 
 .event-checkbox code {

@@ -164,7 +164,7 @@ const hideImg = (e: Event) => {
           <th class="table__th table__th--credit">信用分</th>
           <th class="table__th table__th--stat">卖出</th>
           <th class="table__th table__th--stat">粉丝</th>
-          <th class="table__th table__th--time">创建时间</th>
+          <th class="table__th table__th--time table__th--created">创建时间</th>
           <th class="table__th table__th--time">更新时间</th>
           <th class="table__th table__th--actions">操作</th>
         </tr>
@@ -185,8 +185,8 @@ const hideImg = (e: Event) => {
               <span class="nickname-cell__text" :title="account.nickname || ''">{{ account.nickname || '-' }}</span>
             </div>
           </td>
-          <td class="table__td">{{ account.unb }}</td>
-          <td class="table__td">{{ account.accountNote || '未命名账号' }}</td>
+          <td class="table__td table__td--unb" :title="account.unb || ''">{{ account.unb }}</td>
+          <td class="table__td table__td--note" :title="account.accountNote || ''">{{ account.accountNote || '未命名账号' }}</td>
           <td class="table__td table__td--status">
             <span
               class="status-tag"
@@ -199,9 +199,9 @@ const hideImg = (e: Event) => {
             </span>
           </td>
           <td class="table__td table__td--credit">{{ account.creditScore ?? '-' }}</td>
-          <td class="table__td table__td--credit">{{ account.soldCount ?? '-' }}</td>
-          <td class="table__td table__td--credit">{{ account.followers ?? '-' }}</td>
-          <td class="table__td table__td--time">{{ formatTime(account.createdTime) }}</td>
+          <td class="table__td table__td--stat">{{ account.soldCount ?? '-' }}</td>
+          <td class="table__td table__td--stat">{{ account.followers ?? '-' }}</td>
+          <td class="table__td table__td--time table__td--created">{{ formatTime(account.createdTime) }}</td>
           <td class="table__td table__td--time">{{ formatTime(account.updatedTime) }}</td>
           <td class="table__td table__td--actions">
             <button class="table__action table__action--edit" @click="emit('edit', account)">
@@ -437,6 +437,7 @@ const hideImg = (e: Event) => {
 
 .table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 13px;
 }
@@ -449,7 +450,7 @@ const hideImg = (e: Event) => {
 
 .table__th {
   text-align: left;
-  padding: 12px 16px;
+  padding: 12px 12px;
   font-size: 12px;
   font-weight: var(--weight-semibold);
   color: var(--text-2);
@@ -463,13 +464,13 @@ const hideImg = (e: Event) => {
   border-bottom: 1px solid var(--border-1);
 }
 
-.table__th--id { width: 64px; }
-.table__th--status { width: 96px; }
-.table__th--time { width: 168px; }
-.table__th--actions { width: 140px; text-align: center; }
-.table__th--nickname { width: 200px; }
-.table__th--credit { width: 88px; }
-.table__th--stat { width: 76px; }
+.table__th--id { width: 56px; }
+.table__th--status { width: 108px; }
+.table__th--time { width: 148px; }
+.table__th--actions { width: 136px; text-align: center; }
+.table__th--nickname { width: 180px; }
+.table__th--credit { width: 72px; }
+.table__th--stat { width: 64px; }
 
 .table__tr {
   transition: background-color var(--duration-fast) var(--ease-standard);
@@ -487,12 +488,24 @@ const hideImg = (e: Event) => {
 }
 
 .table__td {
-  padding: 12px 16px;
+  padding: 12px 12px;
   color: var(--text-1);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: transparent;
   line-height: 1.5;
   transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.table__td--unb,
+.table__td--note {
+  max-width: 0;
+}
+
+.table__td--actions {
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .table__td--id {
@@ -507,7 +520,8 @@ const hideImg = (e: Event) => {
   font-variant-numeric: tabular-nums;
 }
 
-.table__td--credit {
+.table__td--credit,
+.table__td--stat {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
@@ -562,6 +576,22 @@ const hideImg = (e: Event) => {
 .table-container--loading {
   opacity: 0.55;
   pointer-events: none;
+}
+
+@media screen and (max-width: 1400px) {
+  .table__th--created,
+  .table__td--created {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 1100px) {
+  .table__th--stat,
+  .table__td--stat {
+    display: none;
+  }
+
+  .table__th--nickname { width: 150px; }
 }
 
 @media screen and (max-width: 480px) {

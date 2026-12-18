@@ -222,21 +222,25 @@ onMounted(() => {
 
           <!-- 批量操作条 -->
           <div v-if="batchMode" class="ad__batch-bar">
-            <label class="ad__batch-check" @click.stop>
-              <input
-                type="checkbox"
-                :checked="batchAllSelected"
-                :indeterminate="batchIndeterminate"
-                @change="toggleBatchSelectAll"
-              />
-              <span class="ad__batch-check-box"></span>
-            </label>
-            <span class="ad__batch-count">已选 <strong>{{ batchSelectedCount }}</strong> 件<em v-if="batchSelectedCount === 0" class="ad__batch-hint">先勾选商品再操作</em></span>
-            <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchEnableDelivery">开启自动发货</button>
-            <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchDisableDelivery">关闭自动发货</button>
-            <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchEnableReply">开启自动回复</button>
-            <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchDisableReply">关闭自动回复</button>
-            <button class="ad__batch-action ad__batch-action--copy" :disabled="batchSelectedCount === 0" @click="openCopyConfigDialog">套用配置</button>
+            <div class="ad__batch-head">
+              <label class="ad__batch-check" @click.stop>
+                <input
+                  type="checkbox"
+                  :checked="batchAllSelected"
+                  :indeterminate="batchIndeterminate"
+                  @change="toggleBatchSelectAll"
+                />
+                <span class="ad__batch-check-box"></span>
+              </label>
+              <span class="ad__batch-count">已选 <strong>{{ batchSelectedCount }}</strong> 件<em v-if="batchSelectedCount === 0" class="ad__batch-hint">先勾选商品再操作</em></span>
+            </div>
+            <div class="ad__batch-actions">
+              <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchEnableDelivery">开启自动发货</button>
+              <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchDisableDelivery">关闭自动发货</button>
+              <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchEnableReply">开启自动回复</button>
+              <button class="ad__batch-action" :disabled="batchSelectedCount === 0" @click="batchDisableReply">关闭自动回复</button>
+              <button class="ad__batch-action ad__batch-action--copy" :disabled="batchSelectedCount === 0" @click="openCopyConfigDialog">套用配置</button>
+            </div>
           </div>
 
           <div

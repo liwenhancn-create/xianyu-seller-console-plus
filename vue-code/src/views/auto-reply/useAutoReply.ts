@@ -849,11 +849,51 @@ export function useAutoReply() {
     }
   }
 
+  // 开启 AI 回复前校验：至少要有知识资料或固定资料，否则 AI 无依据容易乱答
+  const validateAiReplyReady = async (): Promise<boolean> => {
+    const goods = selectedGoods.value
+    if (!goods) return false
+    if (fixedMaterial.value.trim()) return true
+    try {
+      const res = await queryRAGData({ goodsId: goods.item.xyGoodId })
+      if (!res.ok) {
+        if (res.status === 405 || res.status === 404) {
+          showError('请先前往「系统设置 → AI 服务」完成配置，再开启 AI 回复')
+          return false
+        }
+        throw new Error(`查询知识资料失败: ${res.status}`)
+      }
+      const result = await res.json()
+      if (result.code === 0 || result.code === 200) {
+        const list: RAGDataItem[] = Array.isArray(result.data) ? result.data : []
+        if (list.some(item => (item.content || '').trim().length > 0)) return true
+      } else if (result.code === 1001 || /AI|API|配置/.test(result.msg || '')) {
+        showError('请先前往「系统设置 → AI 服务」完成配置，再开启 AI 回复')
+        return false
+      }
+    } catch (error) {
+      console.error('校验知识资料失败:', error)
+      showError('无法确认该商品的知识资料，请检查 AI 服务配置后再试')
+      return false
+    }
+    showError('该商品还没有知识资料或固定资料，AI 回复缺少依据。请先添加并保存资料，再开启 AI 回复')
+    return false
+  }
+
   // Toggle auto reply
-  const toggleAutoReply = async (value: boolean) => {
+  const toggleAutoReply = async (value: boolean, event?: Event) => {
+    const input = event?.target as HTMLInputElement | undefined
     if (!selectedGoods.value || !selectedAccountId.value) {
       showInfo('请先选择商品')
+      if (input) input.checked = selectedGoods.value?.xianyuAutoReplyOn === 1
       return
+    }
+    if (value) {
+      const ready = await validateAiReplyReady()
+      if (!ready) {
+        if (input) input.checked = selectedGoods.value?.xianyuAutoReplyOn === 1
+        return
+      }
     }
 
     try {
@@ -889,6 +929,7 @@ export function useAutoReply() {
       if (selectedGoods.value) {
         selectedGoods.value.xianyuAutoReplyOn = value ? 0 : 1
       }
+      if (input) input.checked = selectedGoods.value?.xianyuAutoReplyOn === 1
     }
   }
 
@@ -937,11 +978,35 @@ export function useAutoReply() {
       showInfo('请输入资料内容')
       return
     }
+    const content = dataContent.value.trim()
+    if (content.length > 5000) {
+      showError('资料内容不能超过 5000 字')
+      return
+    }
 
     uploading.value = true
     try {
+      // 先查重：同一商品下内容完全相同的资料无需重复写入知识库
+      try {
+        const queryRes = await queryRAGData({ goodsId: selectedGoods.value.item.xyGoodId })
+        if (queryRes.ok) {
+          const queryJson = await queryRes.json()
+          if (queryJson.code === 0 || queryJson.code === 200) {
+            const existing: RAGDataItem[] = Array.isArray(queryJson.data) ? queryJson.data : []
+            if (existing.some(item => (item.content || '').trim() === content)) {
+              showInfo('这条资料已经存在于知识库中，无需重复添加')
+              return
+            }
+          } else if (queryJson.code === 1001 || /AI|API|配置/.test(queryJson.msg || '')) {
+            showAiConfigTip()
+            return
+          }
+        }
+      } catch {
+        // 查重失败不阻断上传，交由上传接口给出统一提示
+      }
       const response = await putNewDataToRAG({
-        content: dataContent.value.trim(),
+        content,
         goodsId: selectedGoods.value.item.xyGoodId
       })
       if (!response.ok) {

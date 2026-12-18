@@ -37,8 +37,9 @@ const sidebar = ref<HTMLElement | null>(null)
 const menuToggle = ref<HTMLButtonElement | null>(null)
 const drawerCloseButton = ref<HTMLButtonElement | null>(null)
 const headerContent = shallowRef<Component | null>(null)
+const mainEl = ref<HTMLElement | null>(null)
 const updateDialog = ref<InstanceType<typeof UpdateDialog> | null>(null)
-const currentVersion = ref(__APP_VERSION__ || '3.5.37')
+const currentVersion = ref(__APP_VERSION__ || '3.5.38')
 const hasNewVersion = ref(false)
 const serviceStatus = ref<'checking' | 'available' | 'unavailable'>('checking')
 const commandPaletteOpen = ref(false)
@@ -181,6 +182,10 @@ const onCompactLayoutChange = (event: MediaQueryListEvent | MediaQueryList) => {
 
 watch(() => route.fullPath, () => {
   headerContent.value = null
+  // 主内容区是独立滚动容器，路由切换后把滚动位置归零，避免新页面停在上一页的滚动偏移
+  void nextTick(() => {
+    if (mainEl.value) mainEl.value.scrollTop = 0
+  })
   if (isCompactLayout.value) closeDrawer()
 })
 
@@ -328,20 +333,10 @@ onUnmounted(() => {
           >
             <IconSearch aria-hidden="true" /><span class="command-trigger__label">{{ t('quickNav') }}</span><kbd>Ctrl K</kbd>
           </button>
-          <button
-            class="theme-toggle theme-toggle--header"
-            type="button"
-            :aria-label="themeToggleLabel"
-            :title="themeToggleLabel"
-            @click="toggleTheme"
-          >
-            <IconSun v-if="resolvedTheme === 'dark'" aria-hidden="true" />
-            <IconMoon v-else aria-hidden="true" />
-          </button>
         </div>
       </header>
 
-      <main class="workspace-main">
+      <main ref="mainEl" class="workspace-main">
         <RouterView v-slot="{ Component, route: currentRoute }">
           <Transition name="fade-slide" mode="out-in">
             <component :is="Component" :key="currentRoute.fullPath" />

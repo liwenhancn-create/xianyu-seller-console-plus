@@ -5,7 +5,8 @@ function getContainer() {
   if (!container || !container.isConnected) {
     container = document.createElement('div')
     container.className = 'toast-container'
-    container.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:var(--z-toast, 80);display:flex;flex-direction:column;gap:8px;pointer-events:none;'
+    // 显示在顶栏下方，避免盖住通知铃铛、快速导航等顶栏按钮
+    container.style.cssText = 'position:fixed;top:calc(var(--header-height, 56px) + 12px);left:50%;transform:translateX(-50%);z-index:var(--z-toast, 80);display:flex;flex-direction:column;gap:8px;pointer-events:none;'
     container.setAttribute('role', 'status')
     container.setAttribute('aria-live', 'polite')
     container.setAttribute('aria-atomic', 'false')

@@ -1,4 +1,5 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { getAccountList } from '@/api/account'
 import { queryOperationLogs, deleteOldLogs } from '@/api/operation-log'
 import type { OperationLog } from '@/api/operation-log'
@@ -43,6 +44,7 @@ const operationStatuses = [
 ]
 
 export function useOperationLog() {
+  const route = useRoute()
   const loading = ref(false)
   const accounts = ref<Account[]>([])
   const { selectedAccountId, ensureSelectedAccount } = useSelectedAccount()
@@ -302,6 +304,11 @@ export function useOperationLog() {
 
   // Lifecycle
   onMounted(() => {
+    // 支持从数据面板「成功率」入口带状态筛选跳转（如 /operation-log?status=0 查看失败记录）
+    if (route.query.status !== undefined && route.query.status !== '') {
+      const status = Number(route.query.status)
+      if (!Number.isNaN(status)) filterStatus.value = status
+    }
     loadAccounts()
     checkScreenSize()
     window.addEventListener('resize', checkScreenSize)

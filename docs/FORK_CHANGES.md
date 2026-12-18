@@ -209,3 +209,11 @@ Token 接口失败时，上游日志只有：
 - **自动发货**：`useAutoDelivery.ts` 增 `isDirty` 快照、空卡密仓库保存拦截、保存失败 toast；模板禁用 0 项批量按钮、显示已保存/未保存状态与卡密可用数；CSS 补 `.ad__save-state` / `.ad__batch-hint` / `.ad__kami-empty-warn`。
 - **视觉**：`ad/ol` 分页当前页与 `only-on-sale-btn--active` 改为品牌蓝底白字。
 - 新增测试 `MessageSelfEchoDedupTest`、`OrderDetailLocalSerializationTest`；版本 3.5.36 → 3.5.37。
+
+
+## 18. 2026-12-18 3.5.38：全量巡查 P1 修复与消息同步
+
+- **消息同步**：`ChatMessageServiceImpl.getSessions` 的 `pendingReply` 改为读取 `findSessions` 新增的 `lastSenderUserId/lastContentType`，仅当最新一条为买家文本/图片（type 1/2 且 sender≠自身 UNB）才置待回复；`useMsgSessions.ts` 新增 `refreshSessionsSilently` / `refreshContextSilently`，会话视图 3 秒静默刷新列表与当前聊天窗；`messages/index.vue` 顶栏切号改调 `handleAccountChangeWithSessions`（关闭旧会话并重载会话），刷新按钮按当前视图分派，支持 `?xianyuAccountId=&sid=` 从待办中心直达会话；`todo/index.vue` 的待回复「处理」携带该参数，卡片标签改为「买家 / 消息」。
+- **数据面板**：`dashboard/index.vue` 补统计日期与口径 chip、成交/咨询 TOP 商品 ID、操作类型中文映射与默认「其他操作」、失败原因中文摘要、健康度成功率入口；关键词/健康度/失败原因/账号对比按 `selectedDate` 取数并加竞态保护；新增 `.dp__title-wrap/.dp__date-caption/.dp__chart-title-row/.dp__scope-chip/.dp__rank-id/.dp__rank-badge--link` 样式；`operation-log/useOperationLog.ts` 读取 `?status=0` 初始筛选失败。
+- **UI 修复**：`orders/index.vue + orders.css` 头部改纵向两行、工具栏 `flex-wrap`、记录数移入标题行、搜索框自适应；`pending-orders/index.vue` 账号选择/自动刷新/间隔/自动发货合并为单卡片工具栏并统一控件尺寸；`todo/index.vue` 汇总网格改 `repeat(4,minmax(0,1fr)) 104px`；自动回复开启前 AI 配置与知识资料校验、上传 5000 字上限与去重；连接详情卡网格 `minmax(0,1fr)` 防溢出；自动发货批量条双层三列；账号表格 `table-layout: fixed` + 窄屏隐藏创建时间/统计列；Webhook 复选框样式隔离；命令面板补 9 个页面（共 21 项）；删除顶栏重复主题按钮；路由切换滚动归零；Toast 下移 `calc(var(--header-height, 56px) + 12px)`。
+- 版本 3.5.37 → 3.5.38。

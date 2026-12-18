@@ -593,7 +593,7 @@ onBeforeUnmount(() => {
 
 .status-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   width: 100%;
 }
@@ -603,6 +603,7 @@ onBeforeUnmount(() => {
   flex-direction: row;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   padding: 14px;
   border-radius: var(--radius-sm);
   border: 1px solid;
@@ -687,22 +688,27 @@ onBeforeUnmount(() => {
   font-size: 11px;
   color: var(--c-text-3);
   line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .status-card__meta {
   font-size: 11px;
   color: var(--c-warning, var(--warning-600));
   line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .detail-account-name {
   font-size: 17px;
   font-weight: 600;
   color: var(--c-text-1);
-  margin-bottom: -8px;
+  margin-bottom: 0;
 }
 
 .automation-health {
+  min-width: 0;
   overflow: hidden;
   background: var(--surface-primary);
   border: 1px solid var(--border-subtle);

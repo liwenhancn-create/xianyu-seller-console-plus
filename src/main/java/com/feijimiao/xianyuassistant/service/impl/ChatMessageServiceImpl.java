@@ -243,9 +243,17 @@ public class ChatMessageServiceImpl implements ChatMessageService {
                     dto.setLastContent(asString(row.get("lastContent")));
                     dto.setLastTime(asLong(row.get("lastTime")));
                     dto.setMessageCount(asInt(row.get("messageCount")));
-                    // 最新一条来自买家（非当前账号）→ 待回复
-                    dto.setPendingReply(unb != null && !unb.isEmpty()
-                            && !unb.equals(dto.getBuyerUserId()));
+                    // 待回复：会话最新一条必须是买家发来的文本/图片（非我方、非本地回执类型）
+                    String lastSenderUserId = asString(row.get("lastSenderUserId"));
+                    Object lastTypeObj = row.get("lastContentType");
+                    Integer lastContentType = lastTypeObj instanceof Number
+                            ? ((Number) lastTypeObj).intValue() : null;
+                    boolean pendingReply = unb != null && !unb.isEmpty()
+                            && lastSenderUserId != null && !lastSenderUserId.isEmpty()
+                            && !unb.equals(lastSenderUserId)
+                            && lastContentType != null
+                            && (lastContentType == 1 || lastContentType == 2);
+                    dto.setPendingReply(pendingReply);
                     sessionList.add(dto);
                 }
             }
