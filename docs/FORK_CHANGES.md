@@ -172,3 +172,11 @@ Token 接口失败时，上游日志只有：
 - 查询异常降级为 `recentFailedOrders: [{"error": "..."}]` 与 `failedOrders: "error:..."`，整包仍可生成。
 - 新增 `XianyuGoodsOrderMapper.selectRecentFailed`；`DiagnosticBundleServiceTest` 3 项新用例。
 - 背景：生产（2026-12-18）升级 3.5.32 时同步清理了停用账号 1 名下的 10 条自动发货配置（删前已导出 JSON、快照 `pre-3.5.32-20261218-1132.db`）。
+
+## 14. 2026-12-18 3.5.34：Windows 包瘦身与运行时参数
+
+- **JAR 瘦身**：新增 `scripts/slim-jar.py`（仅标准库）。在 `mvnw package` 之后对 `target/XianYuSellerConsole-<版本>.jar` 原地改写，把 `BOOT-INF/lib/driver-bundle-*.jar` 里非 Windows 的 Node 运行时裁掉，仅保留 `driver/win32_x64/node.exe` 与 `META-INF/`，并重写 `.jar.sha256`；脚本幂等。实测 JAR 302,634,982 → 约 133 MB（省约 169.5 MB），售卖包 zip 341.4 MB → 约 172 MB。Playwright 用精简 bundle 启动系统 Chrome 验证通过（`Playwright.create()` 约 1.6s）。
+- **JVM 参数**：生产 `guardian.pyw`/`start.bat`/`launcher.vbs` 与售卖包 `0_点我启动.bat`/`1_后台启动(无窗口).vbs` 改为 `-Xms128m -Xmx512m -XX:+UseSerialGC`；隔离实测线程 99→49、工作集 431→290 MB、私有内存 567→323 MB（当前堆实际使用约 84 MB）。
+- **日志**：`logback-spring.xml` 删除 `INFO_FILE` appender（`info.log` 与 `all.log` 内容重复）；保留 `ALL_FILE`、`ERROR_FILE`、`CONSOLE`。
+- **gzip**：`application.yaml` 的 `server.compression`（默认开启，min-response-size 1024）。静态资源 1348.7 KB → gzip 367.9 KB（27%）。SSE 的 `text/event-stream` 不在默认压缩类型内。
+- 版本号 3.5.33 → 3.5.34；无库结构变更。

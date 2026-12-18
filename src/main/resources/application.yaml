@@ -1,13 +1,18 @@
 server:
   address: ${XIANYU_ASSISTANT_BIND_ADDRESS:127.0.0.1}
   port: 12400
+  # 静态资源 / JSON 响应启用 gzip（本机访问无感，局域网/手机访问更省流量）。
+  # 默认压缩类型不含 text/event-stream，不影响 AI 流式输出。
+  compression:
+    enabled: ${XIANYU_ASSISTANT_HTTP_COMPRESSION_ENABLED:true}
+    min-response-size: 1024
 
 # 运行探针：供本机、Docker 或未来反向代理确认服务可用。
 # 固定只暴露 health、info 两个端点；metrics/env 等敏感端点不开放。
 info:
   app:
     name: ${spring.application.name}
-    version: ${app.version:3.5.33}
+    version: ${app.version:3.5.34}
     description: "XianYu Seller Console"
 
 management:

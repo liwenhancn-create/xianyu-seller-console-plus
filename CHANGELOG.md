@@ -6,6 +6,16 @@
 
 日期沿用项目历史记录（北京时间），不把标签重建或迁仓日期当作原始发布日期。未记载的日期保持未知；旧版本功能和发布源描述仅反映当时状态。官方发布源在 2026-11-03 随 v3.5.16 迁至 GitHub，此前 Gitee 说明属于历史记录。旧测试记录不表示本轮重新执行或验证真实交易。v3.5 系列的原始实现记录保存在[技术档案](docs/releases/technical-history-v3.5.md)。
 
+# Version 3.5.34
+
+体积与运行时瘦身（Plus 分支，不删减任何功能）。
+
+- **Windows 版 JAR 瘦身**：Playwright `driver-bundle` 原含五平台 Node 运行时（约 205 MB，占 JAR 三分之二）；新增 `scripts/slim-jar.py`，打包后只保留 `driver/win32_x64/node.exe`（约 35 MB），JAR 由约 303 MB 降到约 133 MB，售卖 zip 由约 341 MB 降到约 172 MB；`Playwright.create()` 与系统 Chrome 启动验证通过。仅适用于 Windows 发布包；macOS/Linux 需另留对应平台运行时。
+- **默认 JVM 参数更省内存**：生产启动脚本与售卖包启动脚本改为 `-Xms128m -Xmx512m -XX:+UseSerialGC`（原 `-Xms256m -Xmx1024m`，默认 G1）；实测线程 99→49、工作集约 431→290 MB、私有内存约 567→323 MB。
+- **日志去掉重复写入**：`logback-spring.xml` 移除与 `all.log` 内容重复的 `INFO_FILE`（`info.log`），ERROR 仍单独写入 `error.log`，诊断包仍读取 `all.log`。
+- **HTTP 响应启用 gzip**：`server.compression.enabled`（`XIANYU_ASSISTANT_HTTP_COMPRESSION_ENABLED`，默认开启），静态资源约 1.3 MB → 368 KB；`text/event-stream` 不在压缩类型内，不影响 AI 流式输出。
+- 版本号同步至 3.5.34；无数据库结构变更。
+
 # Version 3.5.33
 
 诊断包补充「最近发货失败原因」摘要（Plus 分支）。
