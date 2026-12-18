@@ -52,20 +52,15 @@ public class LoginController {
      */
     @PostMapping("/checkUserExists")
     public ResultObject<CheckUserExistsRespDTO> checkUserExists(HttpServletRequest request) {
-        try {
-            String ip = getClientIp(request);
-            // 高频但低敏接口：宽松限流（60次/10分钟）挡住脚本化探测即可
-            if (!authService.checkAttempt(ip, "check")) {
-                return ResultObject.failed("请求过于频繁，请10分钟后再试");
-            }
-            CheckUserExistsRespBO respBO = authService.checkUserExists();
-            CheckUserExistsRespDTO respDTO = new CheckUserExistsRespDTO();
-            respDTO.setExists(respBO.getExists());
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("检查用户存在失败", e);
-            return ResultObject.failed("检查用户存在失败: " + e.getMessage());
+        String ip = getClientIp(request);
+        // 高频但低敏接口：宽松限流（60次/10分钟）挡住脚本化探测即可
+        if (!authService.checkAttempt(ip, "check")) {
+            return ResultObject.failed("请求过于频繁，请10分钟后再试");
         }
+        CheckUserExistsRespBO respBO = authService.checkUserExists();
+        CheckUserExistsRespDTO respDTO = new CheckUserExistsRespDTO();
+        respDTO.setExists(respBO.getExists());
+        return ResultObject.success(respDTO);
     }
 
     /**
@@ -106,10 +101,10 @@ public class LoginController {
             respDTO.setToken(respBO.getToken());
             respDTO.setUsername(respBO.getUsername());
             return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("注册失败", e);
+        } catch (RuntimeException e) {
+            // 业务校验失败与意外异常都计入限流失败次数；文案由 GlobalExceptionHandler 统一裁决
             authService.recordFailure(ip, "register");
-            return ResultObject.failed(e.getMessage());
+            throw e;
         }
     }
 
@@ -154,12 +149,11 @@ public class LoginController {
             respDTO.setToken(respBO.getToken());
             respDTO.setUsername(respBO.getUsername());
             return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("登录失败", e);
-            // 登录失败，记录错误次数
+        } catch (RuntimeException e) {
+            // 登录失败（含用户名/密码错误）记录错误次数；文案由 GlobalExceptionHandler 统一裁决
             String ip = getClientIp(request);
             authService.recordFailure(ip, "login");
-            return ResultObject.failed(e.getMessage());
+            throw e;
         }
     }
 
@@ -169,18 +163,13 @@ public class LoginController {
      */
     @PostMapping("/refresh")
     public ResultObject<LoginRespDTO> refresh(HttpServletRequest request) {
-        try {
-            String token = extractBearerToken(request);
-            LoginRespBO respBO = authService.refreshToken(token);
+        String token = extractBearerToken(request);
+        LoginRespBO respBO = authService.refreshToken(token);
 
-            LoginRespDTO respDTO = new LoginRespDTO();
-            respDTO.setToken(respBO.getToken());
-            respDTO.setUsername(respBO.getUsername());
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.warn("会话刷新失败: errorType={}", e.getClass().getSimpleName());
-            return ResultObject.failed(e.getMessage());
-        }
+        LoginRespDTO respDTO = new LoginRespDTO();
+        respDTO.setToken(respBO.getToken());
+        respDTO.setUsername(respBO.getUsername());
+        return ResultObject.success(respDTO);
     }
 
     /**
@@ -188,14 +177,9 @@ public class LoginController {
      */
     @PostMapping("/logout")
     public ResultObject<?> logout(HttpServletRequest request) {
-        try {
-            String token = extractBearerToken(request);
-            authService.logout(token);
-            return ResultObject.success(null);
-        } catch (Exception e) {
-            log.error("退出登录失败", e);
-            return ResultObject.failed("退出登录失败: " + e.getMessage());
-        }
+        String token = extractBearerToken(request);
+        authService.logout(token);
+        return ResultObject.success(null);
     }
 
     private static String extractBearerToken(HttpServletRequest request) {

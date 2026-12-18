@@ -187,3 +187,13 @@ Token 接口失败时，上游日志只有：
 - **快速开始四卡对齐**：`.step-card` 纵向 flex，`.step-card__btn` 加 `margin-top:auto` 统一按钮基线；`SetupChecklist.vue` 的 `.setup__step-btn` 加 `white-space:nowrap` 防止「去配置」被挤成竖排。
 - **消息管理聊天窗**：`useMsgSessions.ts` 的 `loadContext` 对后端返回的倒序消息按 `messageTime` 升序排序（兼容数字/字符串时间）；`index.vue` 给 `.ms__detail-body` 加 ref，桌面/移动端在加载完成、消息数变化时滚到底部；`messages.css` 聊天底改柔和径向渐变、气泡 16px 圆角 + 轻投影、己方蓝色渐变白字。
 - 版本号 3.5.34 → 3.5.35；无库结构变更。
+
+
+## 16. 2026-12-18 3.5.36：控制器异常处理收口
+
+- **背景**：源码审查发现 27 个控制器共 152 个 `catch (Exception e)`，其中 146 处把 `e.getMessage()` 直接拼给前端；`GlobalExceptionHandler` 虽然存在，但多数路径被控制器 catch 绕过。
+- **改造**：按固定形态（`log.*` + `return ResultObject.failed("…: " + e.getMessage())`）机械拆壳 107 处、摘除 try 链里的多余分支 11 处；异常统一冒泡至 `GlobalExceptionHandler`（`BusinessException` → 业务文案；其余 → 记堆栈 + 「系统繁忙，请稍后再试」）。
+- **保留并脱敏的特殊路径**：`LoginController` 注册/登录失败计数改为 `catch (RuntimeException e) { recordFailure(...); throw e; }`；WebSocket Cookie/Token 更新的审计日志保留、返回文案固定化；`OrderController` 批量确认发货逐条原因仅 `BusinessException` 原样展示；`AIChatController` 模型列表错误分类保留但兜底文案固定；`ItemController` 参数解析、`ImageUploadController` 读文件失败改为固定文案；`PublishController` 写操作日志失败详情留待后续审计脱敏。
+- **契约测试**：新增 `src/test/.../controller/ControllerErrorDisclosureTest.java`，扫描控制器源码，泛化 catch 中把 `getMessage()/getLocalizedMessage()` 用于 `return/failed/addFailItem/setMessage/sendError/getWriter/setStatus` 即失败；同时禁 `printStackTrace`。CI 的 `mvn test` 与 release preflight 自动执行。
+- **测试修正**：`AccountControllerTest` 补齐 `webSocketTokenService/cookieRefreshService/tokenRefreshService` 三个 mock（原代码该 NPE 被 catch 吞掉）。
+- 版本 3.5.35 → 3.5.36；后端 812 通过 / 0 失败 / 2 跳过。

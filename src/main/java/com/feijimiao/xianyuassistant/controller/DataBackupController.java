@@ -64,40 +64,30 @@ public class DataBackupController {
 
     @GetMapping("/schedule")
     public ResultObject<BackupScheduleStatusDTO> getScheduleStatus() {
-        try {
-            DataBackupScheduler.BackupScheduleStatus status = dataBackupScheduler.getStatus();
-            BackupScheduleStatusDTO dto = new BackupScheduleStatusDTO();
-            dto.setEnabled(status.enabled());
-            dto.setIntervalMillis(status.intervalMillis());
-            dto.setRetentionCount(status.retentionCount());
-            dto.setDirectory(status.directory());
-            dto.setLatestBackupFile(status.latestBackupFile());
-            dto.setLatestBackupAt(status.latestBackupAt());
-            dto.setNextBackupAt(status.nextBackupAt());
-            dto.setLastError(status.lastError());
-            return ResultObject.success(dto);
-        } catch (Exception e) {
-            log.error("获取自动备份状态失败", e);
-            return ResultObject.failed("获取自动备份状态失败: " + e.getMessage());
-        }
+        DataBackupScheduler.BackupScheduleStatus status = dataBackupScheduler.getStatus();
+        BackupScheduleStatusDTO dto = new BackupScheduleStatusDTO();
+        dto.setEnabled(status.enabled());
+        dto.setIntervalMillis(status.intervalMillis());
+        dto.setRetentionCount(status.retentionCount());
+        dto.setDirectory(status.directory());
+        dto.setLatestBackupFile(status.latestBackupFile());
+        dto.setLatestBackupAt(status.latestBackupAt());
+        dto.setNextBackupAt(status.nextBackupAt());
+        dto.setLastError(status.lastError());
+        return ResultObject.success(dto);
     }
 
     @PostMapping("/modules")
     public ResultObject<List<BackupModuleRespDTO>> getModules() {
-        try {
-            List<BackupModuleRespBO> boList = dataBackupService.getModules();
-            List<BackupModuleRespDTO> result = new ArrayList<>();
-            for (BackupModuleRespBO bo : boList) {
-                BackupModuleRespDTO dto = new BackupModuleRespDTO();
-                dto.setModuleKey(bo.getModuleKey());
-                dto.setModuleName(bo.getModuleName());
-                result.add(dto);
-            }
-            return ResultObject.success(result);
-        } catch (Exception e) {
-            log.error("获取备份模块列表失败", e);
-            return ResultObject.failed("获取备份模块列表失败: " + e.getMessage());
+        List<BackupModuleRespBO> boList = dataBackupService.getModules();
+        List<BackupModuleRespDTO> result = new ArrayList<>();
+        for (BackupModuleRespBO bo : boList) {
+            BackupModuleRespDTO dto = new BackupModuleRespDTO();
+            dto.setModuleKey(bo.getModuleKey());
+            dto.setModuleName(bo.getModuleName());
+            result.add(dto);
         }
+        return ResultObject.success(result);
     }
 
     /**
@@ -165,33 +155,28 @@ public class DataBackupController {
     @PostMapping("/import")
     @RequirePermission("backup:write")
     public ResultObject<BackupImportRespDTO> importData(@Valid @RequestBody BackupImportReqDTO reqDTO) {
-        try {
-            if (reqDTO == null || reqDTO.getJsonData() == null || reqDTO.getJsonData().trim().isEmpty()) {
-                return ResultObject.validateFailed("备份数据不能为空");
-            }
-            if (!isCurrentUserAdmin()) {
-                // 导入是整库覆盖写：OPERATOR 手握 backup:write 就能用一份手工构造的备份
-                // 覆盖全部账号的数据，或把别人的订单/卡密写进自己的视图。
-                log.warn("[Backup] 非ADMIN用户尝试导入全库备份，已拒绝: userId={}, modules={}",
-                        UserContext.getUserId(), reqDTO.getModules());
-                return ResultObject.forbiddenWithMessage("数据恢复会覆盖全部账号的数据，仅管理员可执行");
-            }
-
-            BackupImportReqBO reqBO = new BackupImportReqBO();
-            reqBO.setJsonData(reqDTO.getJsonData());
-            reqBO.setModules(reqDTO.getModules());
-
-            BackupImportRespBO respBO = dataBackupService.importData(reqBO);
-
-            BackupImportRespDTO respDTO = new BackupImportRespDTO();
-            respDTO.setTotalCount(respBO.getTotalCount());
-            respDTO.setSuccessCount(respBO.getSuccessCount());
-            respDTO.setFailedModules(respBO.getFailedModules());
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("导入备份数据失败", e);
-            return ResultObject.failed("导入备份数据失败: " + e.getMessage());
+        if (reqDTO == null || reqDTO.getJsonData() == null || reqDTO.getJsonData().trim().isEmpty()) {
+            return ResultObject.validateFailed("备份数据不能为空");
         }
+        if (!isCurrentUserAdmin()) {
+            // 导入是整库覆盖写：OPERATOR 手握 backup:write 就能用一份手工构造的备份
+            // 覆盖全部账号的数据，或把别人的订单/卡密写进自己的视图。
+            log.warn("[Backup] 非ADMIN用户尝试导入全库备份，已拒绝: userId={}, modules={}",
+                    UserContext.getUserId(), reqDTO.getModules());
+            return ResultObject.forbiddenWithMessage("数据恢复会覆盖全部账号的数据，仅管理员可执行");
+        }
+
+        BackupImportReqBO reqBO = new BackupImportReqBO();
+        reqBO.setJsonData(reqDTO.getJsonData());
+        reqBO.setModules(reqDTO.getModules());
+
+        BackupImportRespBO respBO = dataBackupService.importData(reqBO);
+
+        BackupImportRespDTO respDTO = new BackupImportRespDTO();
+        respDTO.setTotalCount(respBO.getTotalCount());
+        respDTO.setSuccessCount(respBO.getSuccessCount());
+        respDTO.setFailedModules(respBO.getFailedModules());
+        return ResultObject.success(respDTO);
     }
 
     /**
@@ -255,31 +240,26 @@ public class DataBackupController {
 
     @GetMapping("/log-dates")
     public ResultObject<List<String>> getLogDates() {
-        try {
-            Path logDir = Paths.get("logs");
-            if (!Files.exists(logDir)) {
-                return ResultObject.success(new ArrayList<>());
-            }
-
-            File[] dirs = logDir.toFile().listFiles(File::isDirectory);
-            if (dirs == null || dirs.length == 0) {
-                return ResultObject.success(new ArrayList<>());
-            }
-
-            List<String> dates = new ArrayList<>();
-            for (File dir : dirs) {
-                String name = dir.getName();
-                if (name.matches("\\d{4}-\\d{2}-\\d{2}")) {
-                    dates.add(name);
-                }
-            }
-
-            dates.sort(Comparator.reverseOrder());
-            return ResultObject.success(dates);
-        } catch (Exception e) {
-            log.error("获取日志日期列表失败", e);
-            return ResultObject.failed("获取日志日期列表失败: " + e.getMessage());
+        Path logDir = Paths.get("logs");
+        if (!Files.exists(logDir)) {
+            return ResultObject.success(new ArrayList<>());
         }
+
+        File[] dirs = logDir.toFile().listFiles(File::isDirectory);
+        if (dirs == null || dirs.length == 0) {
+            return ResultObject.success(new ArrayList<>());
+        }
+
+        List<String> dates = new ArrayList<>();
+        for (File dir : dirs) {
+            String name = dir.getName();
+            if (name.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                dates.add(name);
+            }
+        }
+
+        dates.sort(Comparator.reverseOrder());
+        return ResultObject.success(dates);
     }
 
     @GetMapping("/log-download")

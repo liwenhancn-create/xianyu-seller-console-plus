@@ -50,9 +50,6 @@ public class GoodsSkuController {
             return ResultObject.success(skuList);
         } catch (BusinessException e) {
             return ResultObject.failed(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("查询商品SKU列表失败: xyGoodsId={}", xyGoodsId, e);
-            return ResultObject.failed("查询商品SKU列表失败: " + e.getMessage());
         }
     }
 
@@ -68,9 +65,6 @@ public class GoodsSkuController {
             return ResultObject.success(data);
         } catch (BusinessException e) {
             return ResultObject.failed(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("查询商品SKU详情失败: xyGoodsId={}", xyGoodsId, e);
-            return ResultObject.failed("查询商品SKU详情失败: " + e.getMessage());
         }
     }
 }

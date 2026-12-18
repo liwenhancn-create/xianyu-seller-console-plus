@@ -41,7 +41,7 @@ import java.util.Map;
 @RequestMapping("/api/system")
 public class SystemController {
 
-    @Value("${app.version:3.5.35}")
+    @Value("${app.version:3.5.36}")
     private String currentVersion;
 
     @Autowired
@@ -135,23 +135,18 @@ public class SystemController {
      */
     @PostMapping("/currentUser")
     public ResultObject<CurrentUserRespDTO> getCurrentUser(HttpServletRequest request) {
-        try {
-            Long userId = (Long) request.getAttribute("currentUserId");
-            if (userId == null) {
-                return ResultObject.unauthorized(null);
-            }
-            SysUser user = authService.getCurrentUser(userId);
-            if (user == null) {
-                return ResultObject.failed("用户不存在");
-            }
-            CurrentUserRespDTO respDTO = new CurrentUserRespDTO();
-            respDTO.setUsername(user.getUsername());
-            respDTO.setLastLoginTime(user.getLastLoginTime() != null ? user.getLastLoginTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) : null);
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("获取当前用户信息失败", e);
-            return ResultObject.failed("获取当前用户信息失败: " + e.getMessage());
+        Long userId = (Long) request.getAttribute("currentUserId");
+        if (userId == null) {
+            return ResultObject.unauthorized(null);
         }
+        SysUser user = authService.getCurrentUser(userId);
+        if (user == null) {
+            return ResultObject.failed("用户不存在");
+        }
+        CurrentUserRespDTO respDTO = new CurrentUserRespDTO();
+        respDTO.setUsername(user.getUsername());
+        respDTO.setLastLoginTime(user.getLastLoginTime() != null ? user.getLastLoginTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) : null);
+        return ResultObject.success(respDTO);
     }
 
     /**
@@ -159,39 +154,34 @@ public class SystemController {
      */
     @PostMapping("/changePassword")
     public ResultObject<?> changePassword(@Valid @RequestBody ChangePasswordReqDTO reqDTO, HttpServletRequest request) {
-        try {
-            Long userId = (Long) request.getAttribute("currentUserId");
-            if (userId == null) {
-                return ResultObject.unauthorized(null);
-            }
-            // 参数校验
-            if (reqDTO.getOldPassword() == null || reqDTO.getOldPassword().trim().isEmpty()) {
-                return ResultObject.validateFailed("原密码不能为空");
-            }
-            if (reqDTO.getNewPassword() == null || reqDTO.getNewPassword().trim().isEmpty()) {
-                return ResultObject.validateFailed("新密码不能为空");
-            }
-            // 与注册共用同一口令策略，避免「注册被拒的弱口令从改密入口设进去」
-            String passwordPolicyError =
-                    com.feijimiao.xianyuassistant.utils.PasswordPolicy.validateLength(reqDTO.getNewPassword());
-            if (passwordPolicyError != null) {
-                return ResultObject.validateFailed("新密码" + passwordPolicyError);
-            }
-            if (!reqDTO.getNewPassword().equals(reqDTO.getConfirmPassword())) {
-                return ResultObject.validateFailed("两次密码不一致");
-            }
-
-            ChangePasswordReqBO reqBO = new ChangePasswordReqBO();
-            reqBO.setUserId(userId);
-            reqBO.setOldPassword(reqDTO.getOldPassword());
-            reqBO.setNewPassword(reqDTO.getNewPassword());
-            authService.changePassword(reqBO);
-
-            return ResultObject.success(null);
-        } catch (Exception e) {
-            log.error("修改密码失败", e);
-            return ResultObject.failed(e.getMessage());
+        Long userId = (Long) request.getAttribute("currentUserId");
+        if (userId == null) {
+            return ResultObject.unauthorized(null);
         }
+        // 参数校验
+        if (reqDTO.getOldPassword() == null || reqDTO.getOldPassword().trim().isEmpty()) {
+            return ResultObject.validateFailed("原密码不能为空");
+        }
+        if (reqDTO.getNewPassword() == null || reqDTO.getNewPassword().trim().isEmpty()) {
+            return ResultObject.validateFailed("新密码不能为空");
+        }
+        // 与注册共用同一口令策略，避免「注册被拒的弱口令从改密入口设进去」
+        String passwordPolicyError =
+                com.feijimiao.xianyuassistant.utils.PasswordPolicy.validateLength(reqDTO.getNewPassword());
+        if (passwordPolicyError != null) {
+            return ResultObject.validateFailed("新密码" + passwordPolicyError);
+        }
+        if (!reqDTO.getNewPassword().equals(reqDTO.getConfirmPassword())) {
+            return ResultObject.validateFailed("两次密码不一致");
+        }
+
+        ChangePasswordReqBO reqBO = new ChangePasswordReqBO();
+        reqBO.setUserId(userId);
+        reqBO.setOldPassword(reqDTO.getOldPassword());
+        reqBO.setNewPassword(reqDTO.getNewPassword());
+        authService.changePassword(reqBO);
+
+        return ResultObject.success(null);
     }
 
     @GetMapping("/version")

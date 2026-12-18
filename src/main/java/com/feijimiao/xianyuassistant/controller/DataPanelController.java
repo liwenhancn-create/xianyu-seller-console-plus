@@ -101,95 +101,80 @@ public class DataPanelController {
 
     @PostMapping("/stats")
     public ResultObject<DataPanelStatsRespDTO> getDataPanelStats(@RequestBody(required = false) StatsReq req) {
-        try {
-            DataPanelAccountScope scope = currentScope();
-            String date;
-            if (req != null && req.getDate() != null && !req.getDate().isEmpty()) {
-                date = parseDate(req.getDate(), "date").toString();
-            } else {
-                date = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
-            }
-
-            boolean isToday = date.equals(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
-            String cacheKey = scopedCacheKey("dataPanelStats", scope, date);
-
-            if (!isToday) {
-                DataPanelStatsRespDTO cached = cacheService.get(cacheKey, DataPanelStatsRespDTO.class);
-                if (cached != null) {
-                    return ResultObject.success(cached);
-                }
-            }
-
-            DataPanelStatsRespDTO respDTO = new DataPanelStatsRespDTO();
-            respDTO.setOrderCount(orderQueryService.countOrdersByDate(date, scope));
-            respDTO.setDeliverySuccessCount(orderQueryService.countDeliverySuccessByDate(date, scope));
-            respDTO.setDeliveryFailCount(orderQueryService.countDeliveryFailByDate(date, scope));
-            respDTO.setAiReplyCount(autoReplyRecordService.countAiRepliesByDateScoped(date, scope));
-            respDTO.setHasData(orderQueryService.countAllOrders(scope) > 0 || autoReplyRecordService.countAllRepliesScoped(scope) > 0);
-
-            if (!isToday) {
-                cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
-            }
-
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("获取数据面板统计失败", e);
-            return ResultObject.failed("获取数据面板统计失败: " + e.getMessage());
+        DataPanelAccountScope scope = currentScope();
+        String date;
+        if (req != null && req.getDate() != null && !req.getDate().isEmpty()) {
+            date = parseDate(req.getDate(), "date").toString();
+        } else {
+            date = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
         }
+
+        boolean isToday = date.equals(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
+        String cacheKey = scopedCacheKey("dataPanelStats", scope, date);
+
+        if (!isToday) {
+            DataPanelStatsRespDTO cached = cacheService.get(cacheKey, DataPanelStatsRespDTO.class);
+            if (cached != null) {
+                return ResultObject.success(cached);
+            }
+        }
+
+        DataPanelStatsRespDTO respDTO = new DataPanelStatsRespDTO();
+        respDTO.setOrderCount(orderQueryService.countOrdersByDate(date, scope));
+        respDTO.setDeliverySuccessCount(orderQueryService.countDeliverySuccessByDate(date, scope));
+        respDTO.setDeliveryFailCount(orderQueryService.countDeliveryFailByDate(date, scope));
+        respDTO.setAiReplyCount(autoReplyRecordService.countAiRepliesByDateScoped(date, scope));
+        respDTO.setHasData(orderQueryService.countAllOrders(scope) > 0 || autoReplyRecordService.countAllRepliesScoped(scope) > 0);
+
+        if (!isToday) {
+            cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
+        }
+
+        return ResultObject.success(respDTO);
     }
 
     @PostMapping("/trend")
     public ResultObject<DataPanelTrendRespDTO> getDataPanelTrend() {
-        try {
-            DataPanelAccountScope scope = currentScope();
-            String cacheKey = scopedCacheKey("dataPanelTrend", scope, LocalDate.now());
-            DataPanelTrendRespDTO cached = cacheService.get(cacheKey, DataPanelTrendRespDTO.class);
-            if (cached != null) {
-                return ResultObject.success(cached);
-            }
-
-            DataPanelTrendRespDTO respDTO = new DataPanelTrendRespDTO();
-            List<String> dates = new ArrayList<>();
-            List<Integer> deliverySuccess = new ArrayList<>();
-            List<Integer> deliveryFail = new ArrayList<>();
-            List<Integer> aiReplies = new ArrayList<>();
-
-            LocalDate today = LocalDate.now();
-            DateTimeFormatter fmt = DateTimeFormatter.ISO_LOCAL_DATE;
-
-            for (int i = 7; i >= 1; i--) {
-                LocalDate d = today.minusDays(i);
-                String dateStr = d.format(fmt);
-                dates.add(d.getMonthValue() + "/" + d.getDayOfMonth());
-                deliverySuccess.add(orderQueryService.countDeliverySuccessByDate(dateStr, scope));
-                deliveryFail.add(orderQueryService.countDeliveryFailByDate(dateStr, scope));
-                aiReplies.add(autoReplyRecordService.countAiRepliesByDateScoped(dateStr, scope));
-            }
-
-            respDTO.setDates(dates);
-            respDTO.setDeliverySuccess(deliverySuccess);
-            respDTO.setDeliveryFail(deliveryFail);
-            respDTO.setAiReplies(aiReplies);
-
-            cacheService.put(cacheKey, respDTO, 10, TimeUnit.MINUTES);
-
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("获取数据面板趋势失败", e);
-            return ResultObject.failed("获取数据面板趋势失败: " + e.getMessage());
+        DataPanelAccountScope scope = currentScope();
+        String cacheKey = scopedCacheKey("dataPanelTrend", scope, LocalDate.now());
+        DataPanelTrendRespDTO cached = cacheService.get(cacheKey, DataPanelTrendRespDTO.class);
+        if (cached != null) {
+            return ResultObject.success(cached);
         }
+
+        DataPanelTrendRespDTO respDTO = new DataPanelTrendRespDTO();
+        List<String> dates = new ArrayList<>();
+        List<Integer> deliverySuccess = new ArrayList<>();
+        List<Integer> deliveryFail = new ArrayList<>();
+        List<Integer> aiReplies = new ArrayList<>();
+
+        LocalDate today = LocalDate.now();
+        DateTimeFormatter fmt = DateTimeFormatter.ISO_LOCAL_DATE;
+
+        for (int i = 7; i >= 1; i--) {
+            LocalDate d = today.minusDays(i);
+            String dateStr = d.format(fmt);
+            dates.add(d.getMonthValue() + "/" + d.getDayOfMonth());
+            deliverySuccess.add(orderQueryService.countDeliverySuccessByDate(dateStr, scope));
+            deliveryFail.add(orderQueryService.countDeliveryFailByDate(dateStr, scope));
+            aiReplies.add(autoReplyRecordService.countAiRepliesByDateScoped(dateStr, scope));
+        }
+
+        respDTO.setDates(dates);
+        respDTO.setDeliverySuccess(deliverySuccess);
+        respDTO.setDeliveryFail(deliveryFail);
+        respDTO.setAiReplies(aiReplies);
+
+        cacheService.put(cacheKey, respDTO, 10, TimeUnit.MINUTES);
+
+        return ResultObject.success(respDTO);
     }
 
     @GetMapping("/realtimeRevenue")
     public ResultObject<Double> getRealtimeRevenue() {
-        try {
-            DataPanelAccountScope scope = currentScope();
-            double amount = orderQueryService.sumDeliverySuccessAmount(scope);
-            return ResultObject.success(amount);
-        } catch (Exception e) {
-            log.error("获取实时销售额失败", e);
-            return ResultObject.failed("获取实时销售额失败: " + e.getMessage());
-        }
+        DataPanelAccountScope scope = currentScope();
+        double amount = orderQueryService.sumDeliverySuccessAmount(scope);
+        return ResultObject.success(amount);
     }
 
     @lombok.Data
@@ -199,71 +184,66 @@ public class DataPanelController {
 
     @PostMapping("/salesRevenue")
     public ResultObject<SalesRevenueRespDTO> getSalesRevenue(@Valid @RequestBody SalesRevenueReq req) {
-        try {
-            DataPanelAccountScope scope = currentScope();
-            String dimension = req.getDimension() != null ? req.getDimension() : "day";
-            String startDateStr = req.getStartDate();
-            String endDateStr = req.getEndDate();
+        DataPanelAccountScope scope = currentScope();
+        String dimension = req.getDimension() != null ? req.getDimension() : "day";
+        String startDateStr = req.getStartDate();
+        String endDateStr = req.getEndDate();
 
-            LocalDate endDate;
-            LocalDate startDate;
-            DateTimeFormatter fmt = DateTimeFormatter.ISO_LOCAL_DATE;
+        LocalDate endDate;
+        LocalDate startDate;
+        DateTimeFormatter fmt = DateTimeFormatter.ISO_LOCAL_DATE;
 
-            if (endDateStr != null && !endDateStr.isEmpty()) {
-                endDate = LocalDate.parse(endDateStr, fmt);
-            } else {
-                endDate = LocalDate.now();
-            }
-
-            if (startDateStr != null && !startDateStr.isEmpty()) {
-                startDate = LocalDate.parse(startDateStr, fmt);
-            } else {
-                startDate = endDate.minusDays(9);
-            }
-            validateRange(startDate, endDate);
-
-            boolean isToday = !endDate.isBefore(LocalDate.now());
-            String cacheKey = scopedCacheKey("salesRevenue", scope, dimension, startDate, endDate);
-
-            if (!isToday) {
-                SalesRevenueRespDTO cached = cacheService.get(cacheKey, SalesRevenueRespDTO.class);
-                if (cached != null) {
-                    log.debug("销售额趋势命中缓存: {}", cacheKey);
-                    return ResultObject.success(cached);
-                }
-            }
-
-            SalesRevenueRespDTO respDTO = new SalesRevenueRespDTO();
-            List<String> labels = new ArrayList<>();
-            List<Double> values = new ArrayList<>();
-
-            switch (dimension) {
-                case "week":
-                    buildWeeklyData(startDate, endDate, labels, values, scope);
-                    break;
-                case "month":
-                    buildMonthlyData(startDate, endDate, labels, values, scope);
-                    break;
-                case "quarter":
-                    buildQuarterlyData(startDate, endDate, labels, values, scope);
-                    break;
-                default:
-                    buildDailyData(startDate, endDate, labels, values, scope);
-                    break;
-            }
-
-            respDTO.setLabels(labels);
-            respDTO.setValues(values);
-
-            if (!isToday) {
-                cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
-            }
-
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("获取销售额趋势失败", e);
-            return ResultObject.failed("获取销售额趋势失败: " + e.getMessage());
+        if (endDateStr != null && !endDateStr.isEmpty()) {
+            endDate = LocalDate.parse(endDateStr, fmt);
+        } else {
+            endDate = LocalDate.now();
         }
+
+        if (startDateStr != null && !startDateStr.isEmpty()) {
+            startDate = LocalDate.parse(startDateStr, fmt);
+        } else {
+            startDate = endDate.minusDays(9);
+        }
+        validateRange(startDate, endDate);
+
+        boolean isToday = !endDate.isBefore(LocalDate.now());
+        String cacheKey = scopedCacheKey("salesRevenue", scope, dimension, startDate, endDate);
+
+        if (!isToday) {
+            SalesRevenueRespDTO cached = cacheService.get(cacheKey, SalesRevenueRespDTO.class);
+            if (cached != null) {
+                log.debug("销售额趋势命中缓存: {}", cacheKey);
+                return ResultObject.success(cached);
+            }
+        }
+
+        SalesRevenueRespDTO respDTO = new SalesRevenueRespDTO();
+        List<String> labels = new ArrayList<>();
+        List<Double> values = new ArrayList<>();
+
+        switch (dimension) {
+            case "week":
+                buildWeeklyData(startDate, endDate, labels, values, scope);
+                break;
+            case "month":
+                buildMonthlyData(startDate, endDate, labels, values, scope);
+                break;
+            case "quarter":
+                buildQuarterlyData(startDate, endDate, labels, values, scope);
+                break;
+            default:
+                buildDailyData(startDate, endDate, labels, values, scope);
+                break;
+        }
+
+        respDTO.setLabels(labels);
+        respDTO.setValues(values);
+
+        if (!isToday) {
+            cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
+        }
+
+        return ResultObject.success(respDTO);
     }
 
     private void buildDailyData(LocalDate startDate, LocalDate endDate, List<String> labels, List<Double> values, DataPanelAccountScope scope) {
@@ -328,46 +308,41 @@ public class DataPanelController {
      */
     @PostMapping("/goodsRank")
     public ResultObject<com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO> getGoodsRank(@RequestBody(required = false) GoodsRankReq req) {
-        try {
-            DataPanelAccountScope scope = currentScope();
-            int limit = (req != null && req.getLimit() != null && req.getLimit() > 0)
-                    ? Math.min(req.getLimit(), 10) : 5;
+        DataPanelAccountScope scope = currentScope();
+        int limit = (req != null && req.getLimit() != null && req.getLimit() > 0)
+                ? Math.min(req.getLimit(), 10) : 5;
 
-            com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO respDTO =
-                    new com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO();
+        com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO respDTO =
+                new com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO();
 
-            // 成交排行
-            List<com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem> orderRank = new ArrayList<>();
-            List<java.util.Map<String, Object>> orderRows = orderQueryService.getTopGoodsByOrders(limit, scope);
-            for (java.util.Map<String, Object> row : orderRows) {
-                com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem item =
-                        new com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem();
-                item.setGoodsId(objStr(row.get("goodsId")));
-                item.setGoodsTitle(fillGoodsTitle(objStr(row.get("goodsId")), objStr(row.get("goodsTitle"))));
-                item.setCount(((Number) row.getOrDefault("orderCount", 0)).longValue());
-                item.setAmount(((Number) row.getOrDefault("totalAmount", 0)).doubleValue());
-                orderRank.add(item);
-            }
-            respDTO.setOrderRank(orderRank);
-
-            // 咨询排行
-            List<com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem> inquiryRank = new ArrayList<>();
-            List<java.util.Map<String, Object>> msgRows = chatMessageMapper.selectTopGoodsByMessagesScoped(limit, scope);
-            for (java.util.Map<String, Object> row : msgRows) {
-                com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem item =
-                        new com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem();
-                item.setGoodsId(objStr(row.get("goodsId")));
-                item.setGoodsTitle(fillGoodsTitle(objStr(row.get("goodsId")), null));
-                item.setCount(((Number) row.getOrDefault("msgCount", 0)).longValue());
-                inquiryRank.add(item);
-            }
-            respDTO.setInquiryRank(inquiryRank);
-
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("获取商品排行失败", e);
-            return ResultObject.failed("获取商品排行失败: " + e.getMessage());
+        // 成交排行
+        List<com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem> orderRank = new ArrayList<>();
+        List<java.util.Map<String, Object>> orderRows = orderQueryService.getTopGoodsByOrders(limit, scope);
+        for (java.util.Map<String, Object> row : orderRows) {
+            com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem item =
+                    new com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem();
+            item.setGoodsId(objStr(row.get("goodsId")));
+            item.setGoodsTitle(fillGoodsTitle(objStr(row.get("goodsId")), objStr(row.get("goodsTitle"))));
+            item.setCount(((Number) row.getOrDefault("orderCount", 0)).longValue());
+            item.setAmount(((Number) row.getOrDefault("totalAmount", 0)).doubleValue());
+            orderRank.add(item);
         }
+        respDTO.setOrderRank(orderRank);
+
+        // 咨询排行
+        List<com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem> inquiryRank = new ArrayList<>();
+        List<java.util.Map<String, Object>> msgRows = chatMessageMapper.selectTopGoodsByMessagesScoped(limit, scope);
+        for (java.util.Map<String, Object> row : msgRows) {
+            com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem item =
+                    new com.feijimiao.xianyuassistant.controller.dto.GoodsRankRespDTO.RankItem();
+            item.setGoodsId(objStr(row.get("goodsId")));
+            item.setGoodsTitle(fillGoodsTitle(objStr(row.get("goodsId")), null));
+            item.setCount(((Number) row.getOrDefault("msgCount", 0)).longValue());
+            inquiryRank.add(item);
+        }
+        respDTO.setInquiryRank(inquiryRank);
+
+        return ResultObject.success(respDTO);
     }
 
     /**
@@ -403,70 +378,65 @@ public class DataPanelController {
      */
     @PostMapping("/accountCompare")
     public ResultObject<AccountCompareRespDTO> getAccountCompare(@RequestBody(required = false) AccountCompareReq req) {
-        try {
-            DataPanelAccountScope scope = currentScope();
-            String date;
-            if (req != null && req.getDate() != null && !req.getDate().isEmpty()) {
-                date = parseDate(req.getDate(), "date").toString();
-            } else {
-                date = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
-            }
-
-            boolean isToday = date.equals(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
-            String cacheKey = scopedCacheKey("accountCompare", scope, date);
-            if (!isToday) {
-                AccountCompareRespDTO cached = cacheService.get(cacheKey, AccountCompareRespDTO.class);
-                if (cached != null) {
-                    return ResultObject.success(cached);
-                }
-            }
-
-            AccountCompareRespDTO respDTO = new AccountCompareRespDTO();
-
-            // 账号名缓存（避免重复查询）
-            Map<Long, String> nameCache = new HashMap<>();
-
-            // 订单统计
-            List<java.util.Map<String, Object>> orderRows = orderQueryService.getAccountCompareByDate(date, scope);
-            for (java.util.Map<String, Object> row : orderRows) {
-                AccountCompareRespDTO.AccountStat stat = new AccountCompareRespDTO.AccountStat();
-                Long accountId = row.get("accountId") != null ? Long.parseLong(objStr(row.get("accountId"))) : null;
-                stat.setAccountId(accountId);
-                stat.setAccountName(accountId != null ? getAccountName(accountId, nameCache) : "未知账号");
-                stat.setOrderCount(((Number) row.getOrDefault("orderCount", 0)).intValue());
-                stat.setSuccessCount(((Number) row.getOrDefault("successCount", 0)).intValue());
-                stat.setFailCount(((Number) row.getOrDefault("failCount", 0)).intValue());
-                stat.setAmount(((Number) row.getOrDefault("amount", 0)).doubleValue());
-                respDTO.getAccounts().add(stat);
-                respDTO.setTotalOrders(respDTO.getTotalOrders() + stat.getOrderCount());
-                respDTO.setTotalAmount(respDTO.getTotalAmount() + stat.getAmount());
-            }
-
-            // AI回复统计
-            List<java.util.Map<String, Object>> replyRows = autoReplyRecordService.getAccountRepliesByDateScoped(date, scope);
-            if (replyRows != null) {
-                Map<Long, Integer> replyMap = new HashMap<>();
-                for (java.util.Map<String, Object> row : replyRows) {
-                    if (row.get("accountId") == null) continue;
-                    Long accountId = Long.parseLong(objStr(row.get("accountId")));
-                    int count = ((Number) row.getOrDefault("replyCount", 0)).intValue();
-                    replyMap.put(accountId, count);
-                    respDTO.setTotalReplies(respDTO.getTotalReplies() + count);
-                }
-                for (AccountCompareRespDTO.AccountStat stat : respDTO.getAccounts()) {
-                    stat.setReplyCount(replyMap.getOrDefault(stat.getAccountId(), 0));
-                }
-            }
-
-            if (!isToday) {
-                cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
-            }
-
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("获取多账号对比失败", e);
-            return ResultObject.failed("获取多账号对比失败: " + e.getMessage());
+        DataPanelAccountScope scope = currentScope();
+        String date;
+        if (req != null && req.getDate() != null && !req.getDate().isEmpty()) {
+            date = parseDate(req.getDate(), "date").toString();
+        } else {
+            date = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
         }
+
+        boolean isToday = date.equals(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
+        String cacheKey = scopedCacheKey("accountCompare", scope, date);
+        if (!isToday) {
+            AccountCompareRespDTO cached = cacheService.get(cacheKey, AccountCompareRespDTO.class);
+            if (cached != null) {
+                return ResultObject.success(cached);
+            }
+        }
+
+        AccountCompareRespDTO respDTO = new AccountCompareRespDTO();
+
+        // 账号名缓存（避免重复查询）
+        Map<Long, String> nameCache = new HashMap<>();
+
+        // 订单统计
+        List<java.util.Map<String, Object>> orderRows = orderQueryService.getAccountCompareByDate(date, scope);
+        for (java.util.Map<String, Object> row : orderRows) {
+            AccountCompareRespDTO.AccountStat stat = new AccountCompareRespDTO.AccountStat();
+            Long accountId = row.get("accountId") != null ? Long.parseLong(objStr(row.get("accountId"))) : null;
+            stat.setAccountId(accountId);
+            stat.setAccountName(accountId != null ? getAccountName(accountId, nameCache) : "未知账号");
+            stat.setOrderCount(((Number) row.getOrDefault("orderCount", 0)).intValue());
+            stat.setSuccessCount(((Number) row.getOrDefault("successCount", 0)).intValue());
+            stat.setFailCount(((Number) row.getOrDefault("failCount", 0)).intValue());
+            stat.setAmount(((Number) row.getOrDefault("amount", 0)).doubleValue());
+            respDTO.getAccounts().add(stat);
+            respDTO.setTotalOrders(respDTO.getTotalOrders() + stat.getOrderCount());
+            respDTO.setTotalAmount(respDTO.getTotalAmount() + stat.getAmount());
+        }
+
+        // AI回复统计
+        List<java.util.Map<String, Object>> replyRows = autoReplyRecordService.getAccountRepliesByDateScoped(date, scope);
+        if (replyRows != null) {
+            Map<Long, Integer> replyMap = new HashMap<>();
+            for (java.util.Map<String, Object> row : replyRows) {
+                if (row.get("accountId") == null) continue;
+                Long accountId = Long.parseLong(objStr(row.get("accountId")));
+                int count = ((Number) row.getOrDefault("replyCount", 0)).intValue();
+                replyMap.put(accountId, count);
+                respDTO.setTotalReplies(respDTO.getTotalReplies() + count);
+            }
+            for (AccountCompareRespDTO.AccountStat stat : respDTO.getAccounts()) {
+                stat.setReplyCount(replyMap.getOrDefault(stat.getAccountId(), 0));
+            }
+        }
+
+        if (!isToday) {
+            cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
+        }
+
+        return ResultObject.success(respDTO);
     }
 
     private String getAccountName(Long accountId, Map<Long, String> nameCache) {
@@ -502,58 +472,53 @@ public class DataPanelController {
     @PostMapping("/keywordRank")
     public ResultObject<com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO> getKeywordRank(
             @RequestBody(required = false) KeywordRankReq req) {
-        try {
-            DataPanelAccountScope scope = currentScope();
-            String date;
-            if (req != null && req.getDate() != null && !req.getDate().isEmpty()) {
-                date = parseDate(req.getDate(), "date").toString();
-            } else {
-                date = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
-            }
-            int limit = (req != null && req.getLimit() != null && req.getLimit() > 0)
-                    ? Math.min(req.getLimit(), 20) : 10;
-
-            boolean isToday = date.equals(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
-            String cacheKey = scopedCacheKey("keywordRank", scope, date, limit);
-            if (!isToday) {
-                com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO cached =
-                        cacheService.get(cacheKey, com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO.class);
-                if (cached != null) {
-                    return ResultObject.success(cached);
-                }
-            }
-
-            com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO respDTO =
-                    new com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO();
-            List<com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO.RankItem> items = new ArrayList<>();
-            long totalHits = 0;
-            List<Map<String, Object>> rows = autoReplyRecordMapper.selectKeywordRankByDateScoped(date, limit, scope);
-            if (rows != null) {
-                for (Map<String, Object> row : rows) {
-                    com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO.RankItem item =
-                            new com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO.RankItem();
-                    item.setKeyword(objStr(row.get("keyword")));
-                    item.setHitCount(((Number) row.getOrDefault("hitCount", 0)).longValue());
-                    item.setSuccessCount(((Number) row.getOrDefault("successCount", 0)).longValue());
-                    item.setFailCount(((Number) row.getOrDefault("failCount", 0)).longValue());
-                    item.setPendingCount(((Number) row.getOrDefault("pendingCount", 0)).longValue());
-                    item.setBuyerCount(((Number) row.getOrDefault("buyerCount", 0)).longValue());
-                    totalHits += item.getHitCount();
-                    items.add(item);
-                }
-            }
-            respDTO.setItems(items);
-            respDTO.setTotalHits(totalHits);
-
-            if (!isToday) {
-                cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
-            }
-
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("获取关键词命中排行失败", e);
-            return ResultObject.failed("获取关键词命中排行失败: " + e.getMessage());
+        DataPanelAccountScope scope = currentScope();
+        String date;
+        if (req != null && req.getDate() != null && !req.getDate().isEmpty()) {
+            date = parseDate(req.getDate(), "date").toString();
+        } else {
+            date = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
         }
+        int limit = (req != null && req.getLimit() != null && req.getLimit() > 0)
+                ? Math.min(req.getLimit(), 20) : 10;
+
+        boolean isToday = date.equals(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
+        String cacheKey = scopedCacheKey("keywordRank", scope, date, limit);
+        if (!isToday) {
+            com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO cached =
+                    cacheService.get(cacheKey, com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO.class);
+            if (cached != null) {
+                return ResultObject.success(cached);
+            }
+        }
+
+        com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO respDTO =
+                new com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO();
+        List<com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO.RankItem> items = new ArrayList<>();
+        long totalHits = 0;
+        List<Map<String, Object>> rows = autoReplyRecordMapper.selectKeywordRankByDateScoped(date, limit, scope);
+        if (rows != null) {
+            for (Map<String, Object> row : rows) {
+                com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO.RankItem item =
+                        new com.feijimiao.xianyuassistant.controller.dto.KeywordRankRespDTO.RankItem();
+                item.setKeyword(objStr(row.get("keyword")));
+                item.setHitCount(((Number) row.getOrDefault("hitCount", 0)).longValue());
+                item.setSuccessCount(((Number) row.getOrDefault("successCount", 0)).longValue());
+                item.setFailCount(((Number) row.getOrDefault("failCount", 0)).longValue());
+                item.setPendingCount(((Number) row.getOrDefault("pendingCount", 0)).longValue());
+                item.setBuyerCount(((Number) row.getOrDefault("buyerCount", 0)).longValue());
+                totalHits += item.getHitCount();
+                items.add(item);
+            }
+        }
+        respDTO.setItems(items);
+        respDTO.setTotalHits(totalHits);
+
+        if (!isToday) {
+            cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
+        }
+
+        return ResultObject.success(respDTO);
     }
 
     @lombok.Data
@@ -568,75 +533,70 @@ public class DataPanelController {
     @PostMapping("/operationStats")
     public ResultObject<com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO> getOperationStats(
             @RequestBody(required = false) OperationStatsReq req) {
-        try {
-            DataPanelAccountScope scope = currentScope();
-            String date;
-            if (req != null && req.getDate() != null && !req.getDate().isEmpty()) {
-                date = parseDate(req.getDate(), "date").toString();
-            } else {
-                date = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
-            }
-            int limit = (req != null && req.getLimit() != null && req.getLimit() > 0)
-                    ? Math.min(req.getLimit(), 20) : 10;
-
-            boolean isToday = date.equals(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
-            String cacheKey = scopedCacheKey("operationStats", scope, date, limit);
-            if (!isToday) {
-                com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO cached =
-                        cacheService.get(cacheKey, com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO.class);
-                if (cached != null) {
-                    return ResultObject.success(cached);
-                }
-            }
-
-            com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO respDTO =
-                    new com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO();
-            List<com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO.TypeStat> types = new ArrayList<>();
-            long totalOps = 0, totalSuccess = 0, totalFail = 0, totalPartial = 0;
-
-            List<Map<String, Object>> rows = operationLogMapper.selectOperationStatsByDateScoped(date, limit, scope);
-            if (rows != null) {
-                for (Map<String, Object> row : rows) {
-                    com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO.TypeStat stat =
-                            new com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO.TypeStat();
-                    stat.setType(objStr(row.get("typeName")));
-                    long total = ((Number) row.getOrDefault("totalCount", 0)).longValue();
-                    long success = ((Number) row.getOrDefault("successCount", 0)).longValue();
-                    long fail = ((Number) row.getOrDefault("failCount", 0)).longValue();
-                    long partial = ((Number) row.getOrDefault("partialCount", 0)).longValue();
-                    double avg = row.get("avgDurationMs") != null
-                            ? ((Number) row.get("avgDurationMs")).doubleValue() : 0;
-                    stat.setTotalCount(total);
-                    stat.setSuccessCount(success);
-                    stat.setFailCount(fail);
-                    stat.setPartialCount(partial);
-                    stat.setAvgDurationMs(Math.round(avg * 10) / 10.0);
-                    stat.setSuccessRate(total > 0 ? Math.round(success * 1000.0 / total) / 10.0 : 0);
-
-                    totalOps += total;
-                    totalSuccess += success;
-                    totalFail += fail;
-                    totalPartial += partial;
-                    types.add(stat);
-                }
-            }
-
-            respDTO.setTypes(types);
-            respDTO.setTotalOperations(totalOps);
-            respDTO.setTotalSuccess(totalSuccess);
-            respDTO.setTotalFail(totalFail);
-            respDTO.setTotalPartial(totalPartial);
-            respDTO.setSuccessRate(totalOps > 0 ? Math.round(totalSuccess * 1000.0 / totalOps) / 10.0 : 0);
-
-            if (!isToday) {
-                cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
-            }
-
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("获取操作健康度统计失败", e);
-            return ResultObject.failed("获取操作健康度统计失败: " + e.getMessage());
+        DataPanelAccountScope scope = currentScope();
+        String date;
+        if (req != null && req.getDate() != null && !req.getDate().isEmpty()) {
+            date = parseDate(req.getDate(), "date").toString();
+        } else {
+            date = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
         }
+        int limit = (req != null && req.getLimit() != null && req.getLimit() > 0)
+                ? Math.min(req.getLimit(), 20) : 10;
+
+        boolean isToday = date.equals(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
+        String cacheKey = scopedCacheKey("operationStats", scope, date, limit);
+        if (!isToday) {
+            com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO cached =
+                    cacheService.get(cacheKey, com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO.class);
+            if (cached != null) {
+                return ResultObject.success(cached);
+            }
+        }
+
+        com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO respDTO =
+                new com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO();
+        List<com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO.TypeStat> types = new ArrayList<>();
+        long totalOps = 0, totalSuccess = 0, totalFail = 0, totalPartial = 0;
+
+        List<Map<String, Object>> rows = operationLogMapper.selectOperationStatsByDateScoped(date, limit, scope);
+        if (rows != null) {
+            for (Map<String, Object> row : rows) {
+                com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO.TypeStat stat =
+                        new com.feijimiao.xianyuassistant.controller.dto.OperationStatsRespDTO.TypeStat();
+                stat.setType(objStr(row.get("typeName")));
+                long total = ((Number) row.getOrDefault("totalCount", 0)).longValue();
+                long success = ((Number) row.getOrDefault("successCount", 0)).longValue();
+                long fail = ((Number) row.getOrDefault("failCount", 0)).longValue();
+                long partial = ((Number) row.getOrDefault("partialCount", 0)).longValue();
+                double avg = row.get("avgDurationMs") != null
+                        ? ((Number) row.get("avgDurationMs")).doubleValue() : 0;
+                stat.setTotalCount(total);
+                stat.setSuccessCount(success);
+                stat.setFailCount(fail);
+                stat.setPartialCount(partial);
+                stat.setAvgDurationMs(Math.round(avg * 10) / 10.0);
+                stat.setSuccessRate(total > 0 ? Math.round(success * 1000.0 / total) / 10.0 : 0);
+
+                totalOps += total;
+                totalSuccess += success;
+                totalFail += fail;
+                totalPartial += partial;
+                types.add(stat);
+            }
+        }
+
+        respDTO.setTypes(types);
+        respDTO.setTotalOperations(totalOps);
+        respDTO.setTotalSuccess(totalSuccess);
+        respDTO.setTotalFail(totalFail);
+        respDTO.setTotalPartial(totalPartial);
+        respDTO.setSuccessRate(totalOps > 0 ? Math.round(totalSuccess * 1000.0 / totalOps) / 10.0 : 0);
+
+        if (!isToday) {
+            cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
+        }
+
+        return ResultObject.success(respDTO);
     }
 
     @lombok.Data
@@ -651,56 +611,51 @@ public class DataPanelController {
     @PostMapping("/failureRank")
     public ResultObject<com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO> getFailureRank(
             @RequestBody(required = false) OperationStatsReq req) {
-        try {
-            DataPanelAccountScope scope = currentScope();
-            String date;
-            if (req != null && req.getDate() != null && !req.getDate().isEmpty()) {
-                date = parseDate(req.getDate(), "date").toString();
-            } else {
-                date = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
-            }
-            int limit = (req != null && req.getLimit() != null && req.getLimit() > 0)
-                    ? Math.min(req.getLimit(), 20) : 10;
-
-            boolean isToday = date.equals(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
-            String cacheKey = scopedCacheKey("failureRank", scope, date, limit);
-            if (!isToday) {
-                com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO cached =
-                        cacheService.get(cacheKey, com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO.class);
-                if (cached != null) {
-                    return ResultObject.success(cached);
-                }
-            }
-
-            com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO respDTO =
-                    new com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO();
-            List<com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO.FailItem> items = new ArrayList<>();
-            long totalFailures = 0;
-
-            List<Map<String, Object>> rows = operationLogMapper.selectFailureRankByDateScoped(date, limit, scope);
-            if (rows != null) {
-                for (Map<String, Object> row : rows) {
-                    com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO.FailItem item =
-                            new com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO.FailItem();
-                    item.setReason(objStr(row.get("reason")));
-                    long count = ((Number) row.getOrDefault("failCount", 0)).longValue();
-                    item.setFailCount(count);
-                    item.setRelatedTypes(objStr(row.get("relatedTypes")));
-                    totalFailures += count;
-                    items.add(item);
-                }
-            }
-            respDTO.setItems(items);
-            respDTO.setTotalFailures(totalFailures);
-
-            if (!isToday) {
-                cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
-            }
-
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("获取失败原因排行失败", e);
-            return ResultObject.failed("获取失败原因排行失败: " + e.getMessage());
+        DataPanelAccountScope scope = currentScope();
+        String date;
+        if (req != null && req.getDate() != null && !req.getDate().isEmpty()) {
+            date = parseDate(req.getDate(), "date").toString();
+        } else {
+            date = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
         }
+        int limit = (req != null && req.getLimit() != null && req.getLimit() > 0)
+                ? Math.min(req.getLimit(), 20) : 10;
+
+        boolean isToday = date.equals(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
+        String cacheKey = scopedCacheKey("failureRank", scope, date, limit);
+        if (!isToday) {
+            com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO cached =
+                    cacheService.get(cacheKey, com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO.class);
+            if (cached != null) {
+                return ResultObject.success(cached);
+            }
+        }
+
+        com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO respDTO =
+                new com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO();
+        List<com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO.FailItem> items = new ArrayList<>();
+        long totalFailures = 0;
+
+        List<Map<String, Object>> rows = operationLogMapper.selectFailureRankByDateScoped(date, limit, scope);
+        if (rows != null) {
+            for (Map<String, Object> row : rows) {
+                com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO.FailItem item =
+                        new com.feijimiao.xianyuassistant.controller.dto.FailureRankRespDTO.FailItem();
+                item.setReason(objStr(row.get("reason")));
+                long count = ((Number) row.getOrDefault("failCount", 0)).longValue();
+                item.setFailCount(count);
+                item.setRelatedTypes(objStr(row.get("relatedTypes")));
+                totalFailures += count;
+                items.add(item);
+            }
+        }
+        respDTO.setItems(items);
+        respDTO.setTotalFailures(totalFailures);
+
+        if (!isToday) {
+            cacheService.put(cacheKey, respDTO, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
+        }
+
+        return ResultObject.success(respDTO);
     }
 }

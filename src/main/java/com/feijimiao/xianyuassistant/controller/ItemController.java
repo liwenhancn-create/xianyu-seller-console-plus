@@ -57,13 +57,8 @@ public class ItemController {
     @PostMapping("/refresh")
     @RequirePermission("goods:write")
     public ResultObject<RefreshItemsRespDTO> refreshItems(@RequestBody AllItemsReqDTO reqDTO) {
-        try {
-            log.info("刷新商品数据请求: xianyuAccountId={}", reqDTO.getXianyuAccountId());
-            return itemService.refreshItems(reqDTO);
-        } catch (Exception e) {
-            log.error("刷新商品数据失败", e);
-            return ResultObject.failed("刷新商品数据失败: " + e.getMessage());
-        }
+        log.info("刷新商品数据请求: xianyuAccountId={}", reqDTO.getXianyuAccountId());
+        return itemService.refreshItems(reqDTO);
     }
 
     /**
@@ -74,14 +69,9 @@ public class ItemController {
      */
     @PostMapping("/list")
     public ResultObject<ItemListFromDbRespDTO> getItemsFromDb(@RequestBody ItemListFromDbReqDTO reqDTO) {
-        try {
-            log.info("从数据库获取商品列表: onlyOnSale={}, pageNum={}, pageSize={}", 
-                    reqDTO.getOnlyOnSale(), reqDTO.getPageNum(), reqDTO.getPageSize());
-            return itemService.getItemsFromDb(reqDTO);
-        } catch (Exception e) {
-            log.error("获取数据库商品失败", e);
-            return ResultObject.failed("获取数据库商品失败: " + e.getMessage());
-        }
+        log.info("从数据库获取商品列表: onlyOnSale={}, pageNum={}, pageSize={}", 
+                reqDTO.getOnlyOnSale(), reqDTO.getPageNum(), reqDTO.getPageSize());
+        return itemService.getItemsFromDb(reqDTO);
     }
     
     /**
@@ -92,13 +82,8 @@ public class ItemController {
      */
     @PostMapping("/detail")
     public ResultObject<ItemDetailRespDTO> getItemDetail(@Valid @RequestBody ItemDetailReqDTO reqDTO) {
-        try {
-            log.info("获取商品详情: xyGoodId={}", reqDTO.getXyGoodId());
-            return itemService.getItemDetail(reqDTO);
-        } catch (Exception e) {
-            log.error("获取商品详情失败", e);
-            return ResultObject.failed("获取商品详情失败: " + e.getMessage());
-        }
+        log.info("获取商品详情: xyGoodId={}", reqDTO.getXyGoodId());
+        return itemService.getItemDetail(reqDTO);
     }
     
     /**
@@ -110,14 +95,9 @@ public class ItemController {
     @PostMapping("/updateAutoDeliveryStatus")
     @RequirePermission("goods:write")
     public ResultObject<UpdateAutoDeliveryRespDTO> updateAutoDeliveryStatus(@Valid @RequestBody UpdateAutoDeliveryReqDTO reqDTO) {
-        try {
-            log.info("更新商品自动发货状态请求: xianyuAccountId={}, xyGoodsId={}, status={}", 
-                    reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getXianyuAutoDeliveryOn());
-            return itemService.updateAutoDeliveryStatus(reqDTO);
-        } catch (Exception e) {
-            log.error("更新商品自动发货状态失败", e);
-            return ResultObject.failed("更新商品自动发货状态失败: " + e.getMessage());
-        }
+        log.info("更新商品自动发货状态请求: xianyuAccountId={}, xyGoodsId={}, status={}", 
+                reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getXianyuAutoDeliveryOn());
+        return itemService.updateAutoDeliveryStatus(reqDTO);
     }
 
     @PostMapping("/updateAutoConfirmShipment")
@@ -133,9 +113,6 @@ public class ItemController {
             return ResultObject.success("更新成功");
         } catch (BusinessException e) {
             return ResultObject.failed(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("更新自动确认发货状态失败", e);
-            return ResultObject.failed("更新失败: " + e.getMessage());
         }
     }
     
@@ -148,14 +125,9 @@ public class ItemController {
     @PostMapping("/updateAutoReplyStatus")
     @RequirePermission("goods:write")
     public ResultObject<UpdateAutoReplyRespDTO> updateAutoReplyStatus(@RequestBody UpdateAutoReplyReqDTO reqDTO) {
-        try {
-            log.info("更新商品自动回复状态请求: xianyuAccountId={}, xyGoodsId={}, status={}", 
-                    reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getXianyuAutoReplyOn());
-            return itemService.updateAutoReplyStatus(reqDTO);
-        } catch (Exception e) {
-            log.error("更新商品自动回复状态失败", e);
-            return ResultObject.failed("更新商品自动回复状态失败: " + e.getMessage());
-        }
+        log.info("更新商品自动回复状态请求: xianyuAccountId={}, xyGoodsId={}, status={}", 
+                reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getXianyuAutoReplyOn());
+        return itemService.updateAutoReplyStatus(reqDTO);
     }
 
     /**
@@ -167,14 +139,9 @@ public class ItemController {
     @PostMapping("/batchUpdateGoodsConfig")
     @RequirePermission("goods:write")
     public ResultObject<BatchUpdateGoodsConfigRespDTO> batchUpdateGoodsConfig(@Valid @RequestBody BatchUpdateGoodsConfigReqDTO reqDTO) {
-        try {
-            log.info("批量更新商品自动化配置请求: xianyuAccountId={}, 商品数={}", 
-                    reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsIds() != null ? reqDTO.getXyGoodsIds().size() : 0);
-            return itemService.batchUpdateGoodsConfig(reqDTO);
-        } catch (Exception e) {
-            log.error("批量更新商品自动化配置失败", e);
-            return ResultObject.failed("批量更新商品自动化配置失败: " + e.getMessage());
-        }
+        log.info("批量更新商品自动化配置请求: xianyuAccountId={}, 商品数={}", 
+                reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsIds() != null ? reqDTO.getXyGoodsIds().size() : 0);
+        return itemService.batchUpdateGoodsConfig(reqDTO);
     }
     
     /**
@@ -186,14 +153,9 @@ public class ItemController {
     @PostMapping("/delete")
     @RequirePermission("goods:write")
     public ResultObject<DeleteItemRespDTO> deleteItem(@Valid @RequestBody DeleteItemReqDTO reqDTO) {
-        try {
-            log.info("删除商品请求: xianyuAccountId={}, xyGoodsId={}", 
-                    reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId());
-            return itemService.deleteItem(reqDTO);
-        } catch (Exception e) {
-            log.error("删除商品失败", e);
-            return ResultObject.failed("删除商品失败: " + e.getMessage());
-        }
+        log.info("删除商品请求: xianyuAccountId={}, xyGoodsId={}", 
+                reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId());
+        return itemService.deleteItem(reqDTO);
     }
 
     /**
@@ -204,12 +166,7 @@ public class ItemController {
     @RequirePermission("goods:write")
     public ResultObject<com.feijimiao.xianyuassistant.entity.XianyuGoodsInfo> updateItemInfo(
             @RequestBody UpdateItemInfoReqDTO reqDTO) {
-        try {
-            return itemService.updateItemInfo(reqDTO);
-        } catch (Exception e) {
-            log.error("更新商品资料失败", e);
-            return ResultObject.failed("更新商品资料失败: " + e.getMessage());
-        }
+        return itemService.updateItemInfo(reqDTO);
     }
 
     /**
@@ -227,9 +184,6 @@ public class ItemController {
             return itemService.batchUpdatePrice(reqDTO);
         } catch (BusinessException e) {
             return ResultObject.failed(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("批量更新商品售价失败", e);
-            return ResultObject.failed("批量更新商品售价失败: " + e.getMessage());
         }
     }
 
@@ -240,12 +194,7 @@ public class ItemController {
     @RequirePermission("goods:write")
     public ResultObject<com.feijimiao.xianyuassistant.entity.XianyuGoodsInfo> createItemDraft(
             @RequestBody CreateItemDraftReqDTO reqDTO) {
-        try {
-            return itemService.createItemDraft(reqDTO);
-        } catch (Exception e) {
-            log.error("创建商品草稿失败", e);
-            return ResultObject.failed("创建商品草稿失败: " + e.getMessage());
-        }
+        return itemService.createItemDraft(reqDTO);
     }
 
     @PostMapping("/syncSingle")
@@ -264,9 +213,6 @@ public class ItemController {
             }
         } catch (BusinessException e) {
             return ResultObject.failed(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("同步单个商品失败", e);
-            return ResultObject.failed("同步失败: " + e.getMessage());
         }
     }
     
@@ -278,15 +224,10 @@ public class ItemController {
      */
     @PostMapping("/autoDeliveryRecords")
     public ResultObject<AutoDeliveryRecordRespDTO> getAutoDeliveryRecords(@RequestBody AutoDeliveryRecordReqDTO reqDTO) {
-        try {
-            log.info("获取自动发货记录: xianyuAccountId={}, xyGoodsId={}, pageNum={}, pageSize={}", 
-                    reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getPageNum(), reqDTO.getPageSize());
-            AutoDeliveryRecordRespDTO respDTO = autoDeliveryService.getAutoDeliveryRecords(reqDTO);
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("获取自动发货记录失败", e);
-            return ResultObject.failed("获取自动发货记录失败: " + e.getMessage());
-        }
+        log.info("获取自动发货记录: xianyuAccountId={}, xyGoodsId={}, pageNum={}, pageSize={}", 
+                reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getPageNum(), reqDTO.getPageSize());
+        AutoDeliveryRecordRespDTO respDTO = autoDeliveryService.getAutoDeliveryRecords(reqDTO);
+        return ResultObject.success(respDTO);
     }
 
     /**
@@ -380,14 +321,9 @@ public class ItemController {
      */
     @PostMapping("/getRagAutoReplyConfig")
     public ResultObject<RagAutoReplyConfigRespDTO> getRagAutoReplyConfig(@RequestBody RagAutoReplyConfigReqDTO reqDTO) {
-        try {
-            log.info("获取自动回复配置: xianyuAccountId={}, xyGoodsId={}", 
-                    reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId());
-            return itemService.getRagAutoReplyConfig(reqDTO);
-        } catch (Exception e) {
-            log.error("获取自动回复配置失败", e);
-            return ResultObject.failed("获取自动回复配置失败: " + e.getMessage());
-        }
+        log.info("获取自动回复配置: xianyuAccountId={}, xyGoodsId={}", 
+                reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId());
+        return itemService.getRagAutoReplyConfig(reqDTO);
     }
     
     /**
@@ -399,14 +335,9 @@ public class ItemController {
     @PostMapping("/updateRagAutoReplyConfig")
     @RequirePermission("goods:write")
     public ResultObject<?> updateRagAutoReplyConfig(@RequestBody UpdateRagAutoReplyConfigReqDTO reqDTO) {
-        try {
-            log.info("更新自动回复配置: xianyuAccountId={}, xyGoodsId={}, ragDelaySeconds={}", 
-                    reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getRagDelaySeconds());
-            return itemService.updateRagAutoReplyConfig(reqDTO);
-        } catch (Exception e) {
-            log.error("更新自动回复配置失败", e);
-            return ResultObject.failed("更新自动回复配置失败: " + e.getMessage());
-        }
+        log.info("更新自动回复配置: xianyuAccountId={}, xyGoodsId={}, ragDelaySeconds={}", 
+                reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getRagDelaySeconds());
+        return itemService.updateRagAutoReplyConfig(reqDTO);
     }
     
     /**
@@ -414,27 +345,22 @@ public class ItemController {
      */
     @PostMapping("/autoReplyRecords")
     public ResultObject<Map<String, Object>> getAutoReplyRecords(@RequestBody Map<String, Object> params) {
-        try {
-            Long accountId = Long.valueOf(params.get("xianyuAccountId").toString());
-            String xyGoodsId = params.get("xyGoodsId").toString();
-            int pageNum = params.containsKey("pageNum") ? Integer.parseInt(params.get("pageNum").toString()) : 1;
-            int pageSize = params.containsKey("pageSize") ? Integer.parseInt(params.get("pageSize").toString()) : 20;
-            
-            int offset = (pageNum - 1) * pageSize;
-            List<XianyuGoodsAutoReplyRecord> records = autoReplyRecordService.selectByAccountIdAndGoodsId(accountId, xyGoodsId, pageSize, offset);
-            int totalCount = autoReplyRecordService.countByAccountIdAndGoodsId(accountId, xyGoodsId);
-            
-            Map<String, Object> result = new HashMap<>();
-            result.put("list", records);
-            result.put("totalCount", totalCount);
-            result.put("pageNum", pageNum);
-            result.put("pageSize", pageSize);
-            
-            return ResultObject.success(result);
-        } catch (Exception e) {
-            log.error("获取自动回复记录失败", e);
-            return ResultObject.failed("获取自动回复记录失败: " + e.getMessage());
-        }
+        Long accountId = Long.valueOf(params.get("xianyuAccountId").toString());
+        String xyGoodsId = params.get("xyGoodsId").toString();
+        int pageNum = params.containsKey("pageNum") ? Integer.parseInt(params.get("pageNum").toString()) : 1;
+        int pageSize = params.containsKey("pageSize") ? Integer.parseInt(params.get("pageSize").toString()) : 20;
+
+        int offset = (pageNum - 1) * pageSize;
+        List<XianyuGoodsAutoReplyRecord> records = autoReplyRecordService.selectByAccountIdAndGoodsId(accountId, xyGoodsId, pageSize, offset);
+        int totalCount = autoReplyRecordService.countByAccountIdAndGoodsId(accountId, xyGoodsId);
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("list", records);
+        result.put("totalCount", totalCount);
+        result.put("pageNum", pageNum);
+        result.put("pageSize", pageSize);
+
+        return ResultObject.success(result);
     }
 
 
@@ -456,10 +382,7 @@ public class ItemController {
             rbacService.assertAccountVisible(com.feijimiao.xianyuassistant.context.UserContext.getUserId(), accountId);
             return ResultObject.success(autoReplyDecisionService.queryDecisions(accountId, reasonCode, pageNum, pageSize));
         } catch (NumberFormatException e) {
-            return ResultObject.failed(400, "参数格式错误: " + e.getMessage());
-        } catch (Exception e) {
-            log.error("获取自动回复决策日志失败", e);
-            return ResultObject.failed("获取自动回复决策日志失败: " + e.getMessage());
+            return ResultObject.failed(400, "参数格式错误");
         }
     }
 
@@ -468,30 +391,25 @@ public class ItemController {
      */
     @PostMapping("/autoReplyPendingConfirm")
     public ResultObject<Map<String, Object>> getAutoReplyPendingConfirm(@RequestBody Map<String, Object> params) {
-        try {
-            Long accountId = params.get("xianyuAccountId") != null
-                    ? Long.valueOf(params.get("xianyuAccountId").toString()) : null;
-            if (accountId == null) {
-                return ResultObject.failed("xianyuAccountId不能为空");
-            }
-            int pageNum = params.containsKey("pageNum") ? Integer.parseInt(params.get("pageNum").toString()) : 1;
-            int pageSize = params.containsKey("pageSize") ? Integer.parseInt(params.get("pageSize").toString()) : 20;
-
-            int offset = (pageNum - 1) * pageSize;
-            rbacService.assertAccountVisible(com.feijimiao.xianyuassistant.context.UserContext.getUserId(), accountId);
-            List<XianyuGoodsAutoReplyRecord> records = autoReplyRecordService.selectPendingConfirm(accountId, pageSize, offset);
-            int totalCount = autoReplyRecordService.countPendingConfirm(accountId);
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("list", records);
-            result.put("totalCount", totalCount);
-            result.put("pageNum", pageNum);
-            result.put("pageSize", pageSize);
-            return ResultObject.success(result);
-        } catch (Exception e) {
-            log.error("获取待人工确认回复草稿失败", e);
-            return ResultObject.failed("获取待人工确认回复草稿失败: " + e.getMessage());
+        Long accountId = params.get("xianyuAccountId") != null
+                ? Long.valueOf(params.get("xianyuAccountId").toString()) : null;
+        if (accountId == null) {
+            return ResultObject.failed("xianyuAccountId不能为空");
         }
+        int pageNum = params.containsKey("pageNum") ? Integer.parseInt(params.get("pageNum").toString()) : 1;
+        int pageSize = params.containsKey("pageSize") ? Integer.parseInt(params.get("pageSize").toString()) : 20;
+
+        int offset = (pageNum - 1) * pageSize;
+        rbacService.assertAccountVisible(com.feijimiao.xianyuassistant.context.UserContext.getUserId(), accountId);
+        List<XianyuGoodsAutoReplyRecord> records = autoReplyRecordService.selectPendingConfirm(accountId, pageSize, offset);
+        int totalCount = autoReplyRecordService.countPendingConfirm(accountId);
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("list", records);
+        result.put("totalCount", totalCount);
+        result.put("pageNum", pageNum);
+        result.put("pageSize", pageSize);
+        return ResultObject.success(result);
     }
 
     /**
@@ -500,17 +418,12 @@ public class ItemController {
     @PostMapping("/autoReplyConfirm")
     @RequirePermission("goods:write")
     public ResultObject<String> confirmAutoReply(@RequestBody Map<String, Object> params) {
-        try {
-            if (params.get("recordId") == null) {
-                return ResultObject.failed("recordId不能为空");
-            }
-            Long recordId = Long.valueOf(params.get("recordId").toString());
-            String content = params.get("replyContent") != null ? params.get("replyContent").toString() : null;
-            return autoReplyService.confirmAndSendReply(recordId, content);
-        } catch (Exception e) {
-            log.error("确认发送回复草稿失败", e);
-            return ResultObject.failed("确认发送回复草稿失败: " + e.getMessage());
+        if (params.get("recordId") == null) {
+            return ResultObject.failed("recordId不能为空");
         }
+        Long recordId = Long.valueOf(params.get("recordId").toString());
+        String content = params.get("replyContent") != null ? params.get("replyContent").toString() : null;
+        return autoReplyService.confirmAndSendReply(recordId, content);
     }
 
     /**
@@ -519,17 +432,12 @@ public class ItemController {
     @PostMapping("/autoReplyDismiss")
     @RequirePermission("goods:write")
     public ResultObject<String> dismissAutoReply(@RequestBody Map<String, Object> params) {
-        try {
-            if (params.get("recordId") == null) {
-                return ResultObject.failed("recordId不能为空");
-            }
-            Long recordId = Long.valueOf(params.get("recordId").toString());
-            autoReplyService.dismissPendingReply(recordId);
-            return ResultObject.success("已忽略该草稿");
-        } catch (Exception e) {
-            log.error("忽略回复草稿失败", e);
-            return ResultObject.failed("忽略回复草稿失败: " + e.getMessage());
+        if (params.get("recordId") == null) {
+            return ResultObject.failed("recordId不能为空");
         }
+        Long recordId = Long.valueOf(params.get("recordId").toString());
+        autoReplyService.dismissPendingReply(recordId);
+        return ResultObject.success("已忽略该草稿");
     }
 
     @GetMapping("/syncProgress/{syncId}")
@@ -576,9 +484,6 @@ public class ItemController {
             return itemService.polishItem(reqDTO);
         } catch (BusinessException e) {
             return ResultObject.failed(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("擦亮商品失败", e);
-            return ResultObject.failed("擦亮商品失败: " + e.getMessage());
         }
     }
 
@@ -595,9 +500,6 @@ public class ItemController {
             return itemService.batchPolishItems(reqDTO);
         } catch (BusinessException e) {
             return ResultObject.failed(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("批量擦亮商品失败", e);
-            return ResultObject.failed("批量擦亮商品失败: " + e.getMessage());
         }
     }
 }

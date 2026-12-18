@@ -54,9 +54,6 @@ public class PriceHistoryController {
             return ResultObject.success(trend);
         } catch (BusinessException e) {
             return ResultObject.failed(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            log.error("查询价格趋势失败: xyGoodId={}", req != null ? req.getXyGoodId() : "null", e);
-            return ResultObject.failed("查询价格趋势失败: " + e.getMessage());
         }
     }
 

@@ -31,6 +31,9 @@ class AccountControllerTest {
 
     @Mock private AccountService accountService;
     @Mock private WebSocketService webSocketService;
+    @Mock private com.feijimiao.xianyuassistant.service.WebSocketTokenService webSocketTokenService;
+    @Mock private com.feijimiao.xianyuassistant.service.CookieRefreshService cookieRefreshService;
+    @Mock private com.feijimiao.xianyuassistant.service.TokenRefreshService tokenRefreshService;
 
     private AccountController controller;
 
@@ -39,6 +42,9 @@ class AccountControllerTest {
         controller = new AccountController();
         ReflectionTestUtils.setField(controller, "accountService", accountService);
         ReflectionTestUtils.setField(controller, "webSocketService", webSocketService);
+        ReflectionTestUtils.setField(controller, "webSocketTokenService", webSocketTokenService);
+        ReflectionTestUtils.setField(controller, "cookieRefreshService", cookieRefreshService);
+        ReflectionTestUtils.setField(controller, "tokenRefreshService", tokenRefreshService);
     }
 
     @Test

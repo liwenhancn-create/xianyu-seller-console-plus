@@ -175,15 +175,16 @@ public class AIChatController {
             }
             return ResultObject.success(models);
         } catch (Exception e) {
-            log.warn("获取模型列表失败: {}", e.getMessage());
-            String message = e.getMessage() == null ? "未知错误" : e.getMessage();
+            // 只向用户透出可操作的分类提示，原始异常信息仅进本地日志
+            log.warn("获取模型列表失败: errorType={}", e.getClass().getSimpleName(), e);
+            String message = e.getMessage() == null ? "" : e.getMessage();
             if (message.contains("401") || message.contains("403")) {
                 return ResultObject.failed("API Key 无效或无权限，请检查后重试");
             }
             if (message.contains("404")) {
                 return ResultObject.failed("当前服务不支持 /models 接口，请手动填写模型名称");
             }
-            return ResultObject.failed("获取模型列表失败: " + message);
+            return ResultObject.failed("获取模型列表失败，请检查 Base URL 与 API Key 后重试");
         }
     }
 

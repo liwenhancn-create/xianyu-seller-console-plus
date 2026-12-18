@@ -31,24 +31,14 @@ public class AutoDeliveryController {
      */
     @PostMapping("/trigger")
     public ResultObject<String> triggerAutoDelivery(@Valid @RequestBody TriggerAutoDeliveryReqDTO reqDTO) {
-        try {
-            log.info("触发自动发货请求: xianyuAccountId={}, xyGoodsId={}, orderId={}",
-                    reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getOrderId());
-            return autoDeliveryService.triggerAutoDelivery(reqDTO);
-        } catch (Exception e) {
-            log.error("触发自动发货失败", e);
-            return ResultObject.failed("触发自动发货失败: " + e.getMessage());
-        }
+        log.info("触发自动发货请求: xianyuAccountId={}, xyGoodsId={}, orderId={}",
+                reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getOrderId());
+        return autoDeliveryService.triggerAutoDelivery(reqDTO);
     }
 
     @PostMapping("/manual")
     public ResultObject<String> manualDelivery(@Valid @RequestBody ManualDeliveryReqDTO reqDTO) {
-        try {
-            log.info("自定义发货请求: xianyuAccountId={}, orderId={}", reqDTO.getXianyuAccountId(), reqDTO.getOrderId());
-            return autoDeliveryService.manualDelivery(reqDTO.getXianyuAccountId(), reqDTO.getOrderId(), reqDTO.getContent());
-        } catch (Exception e) {
-            log.error("自定义发货失败", e);
-            return ResultObject.failed("自定义发货失败: " + e.getMessage());
-        }
+        log.info("自定义发货请求: xianyuAccountId={}, orderId={}", reqDTO.getXianyuAccountId(), reqDTO.getOrderId());
+        return autoDeliveryService.manualDelivery(reqDTO.getXianyuAccountId(), reqDTO.getOrderId(), reqDTO.getContent());
     }
 }

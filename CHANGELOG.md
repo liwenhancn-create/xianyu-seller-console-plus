@@ -6,6 +6,15 @@
 
 日期沿用项目历史记录（北京时间），不把标签重建或迁仓日期当作原始发布日期。未记载的日期保持未知；旧版本功能和发布源描述仅反映当时状态。官方发布源在 2026-11-03 随 v3.5.16 迁至 GitHub，此前 Gitee 说明属于历史记录。旧测试记录不表示本轮重新执行或验证真实交易。v3.5 系列的原始实现记录保存在[技术档案](docs/releases/technical-history-v3.5.md)。
 
+# Version 3.5.36
+
+后端立规矩：异常处理收口（无数据库结构变更、无前端改动）。
+
+- **控制器不再把内部异常细节透给前端**：去掉 27 个控制器里 118 处「try 包住整段逻辑 + catch(Exception) 只 log 再拼 `e.getMessage()` 返回」的样板代码（107 处拆壳让异常直接冒泡、11 处只摘掉多余分支），统一交给 `GlobalExceptionHandler`：业务可预期错误由 `BusinessException` 带业务文案返回，非预期异常记完整堆栈并统一返回「系统繁忙，请稍后再试」，前端可凭响应头 `X-Request-Id` 到本地日志定位。
+- **带副作用的 catch 只脱敏不丢逻辑**：登录/注册失败计数照旧；WebSocket 更新 Cookie / 刷新 Token 的审计日志照旧，返回文案改成固定提示；批量确认发货逐条失败原因只对 `BusinessException` 原样展示，其余显示「确认发货异常，请稍后重试」；AI 模型列表、图片读取、参数解析等顺手脱敏。
+- **新增契约测试**：`ControllerErrorDisclosureTest` 扫描全部控制器源码，泛化 catch 里出现 `getMessage()` 拼进响应文案或 `printStackTrace` 即构建失败；随 `mvn test` 在 CI 与发布 preflight 中自动执行，防止回潮。
+- 缺失依赖注入的 `AccountControllerTest` 补齐 mock（旧代码里该 NPE 曾被 catch 吞掉，拆壳后暴露并修正）。
+
 # Version 3.5.35
 
 界面细节修正（Plus 分支，无数据库结构变更、无业务逻辑变更）。

@@ -25,6 +25,12 @@ import java.util.stream.Collectors;
  * - 401 仅表示控制台登录态失效（会清 token 跳登录页），业务异常禁止使用 401；
  * - 1001 表示平台滑块验证码，前端透传给业务层展示验证引导；
  * - 1002 表示请求参数格式问题。
+ *
+ * 错误文案契约（3.5.36 起，由 ControllerErrorDisclosureTest 守卫）：
+ * - 控制器不再自己 try/catch 后拼 {@code e.getMessage()} 返回；业务可预期错误抛
+ *   {@link BusinessException}（带 code 与给用户看的话），其余异常直接冒泡到这里；
+ * - 非预期异常只记完整堆栈并统一返回「系统繁忙，请稍后再试」，调用方凭响应头
+ *   {@code X-Request-Id} 到本地日志定位，不把 SQL / 路径 / 第三方原始报错透给前端。
  */
 @Slf4j
 @RestControllerAdvice

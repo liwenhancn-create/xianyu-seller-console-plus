@@ -34,14 +34,9 @@ public class MsgController {
      */
     @PostMapping("/list")
     public ResultObject<MsgListRespDTO> getMessageList(@Valid @RequestBody MsgListReqDTO reqDTO) {
-        try {
-            log.info("查询消息列表请求: xianyuAccountId={}, xyGoodsId={}, filterCurrentAccount={}, pageNum={}, pageSize={}",
-                    reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getFilterCurrentAccount(), reqDTO.getPageNum(), reqDTO.getPageSize());
-            return chatMessageService.getMessageList(reqDTO);
-        } catch (Exception e) {
-            log.error("查询消息列表失败", e);
-            return ResultObject.failed("查询消息列表失败: " + e.getMessage());
-        }
+        log.info("查询消息列表请求: xianyuAccountId={}, xyGoodsId={}, filterCurrentAccount={}, pageNum={}, pageSize={}",
+                reqDTO.getXianyuAccountId(), reqDTO.getXyGoodsId(), reqDTO.getFilterCurrentAccount(), reqDTO.getPageNum(), reqDTO.getPageSize());
+        return chatMessageService.getMessageList(reqDTO);
     }
     
     /**
@@ -52,13 +47,8 @@ public class MsgController {
      */
     @PostMapping("/context")
     public ResultObject<?> getContextMessages(@Valid @RequestBody MsgContextReqDTO reqDTO) {
-        try {
-            log.info("查询上下文消息请求: sid={}, limit={}", reqDTO.getSid(), reqDTO.getLimit());
-            return chatMessageService.getContextMessages(reqDTO);
-        } catch (Exception e) {
-            log.error("查询上下文消息失败", e);
-            return ResultObject.failed("查询上下文消息失败: " + e.getMessage());
-        }
+        log.info("查询上下文消息请求: sid={}, limit={}", reqDTO.getSid(), reqDTO.getLimit());
+        return chatMessageService.getContextMessages(reqDTO);
     }
 
     /**
@@ -69,14 +59,9 @@ public class MsgController {
      */
     @PostMapping("/sessions")
     public ResultObject<MsgSessionRespDTO> getSessions(@Valid @RequestBody MsgSessionReqDTO reqDTO) {
-        try {
-            log.info("查询会话列表请求: xianyuAccountId={}, keyword={}, pageNum={}, pageSize={}",
-                    reqDTO.getXianyuAccountId(), reqDTO.getKeyword(), reqDTO.getPageNum(), reqDTO.getPageSize());
-            return chatMessageService.getSessions(reqDTO);
-        } catch (Exception e) {
-            log.error("查询会话列表失败", e);
-            return ResultObject.failed("查询会话列表失败: " + e.getMessage());
-        }
+        log.info("查询会话列表请求: xianyuAccountId={}, keyword={}, pageNum={}, pageSize={}",
+                reqDTO.getXianyuAccountId(), reqDTO.getKeyword(), reqDTO.getPageNum(), reqDTO.getPageSize());
+        return chatMessageService.getSessions(reqDTO);
     }
 }
 

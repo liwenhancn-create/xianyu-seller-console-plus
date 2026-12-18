@@ -23,142 +23,77 @@ public class KamiConfigController {
     @PostMapping("/save")
     @RequirePermission("kami:write")
     public ResultObject<KamiConfigRespDTO> saveOrUpdateConfig(@Valid @RequestBody KamiConfigReqDTO reqDTO) {
-        try {
-            log.info("保存卡密配置请求: id={}, xianyuAccountId={}", reqDTO.getId(), reqDTO.getXianyuAccountId());
-            return kamiConfigService.createOrUpdateConfig(reqDTO);
-        } catch (Exception e) {
-            log.error("保存卡密配置失败", e);
-            return ResultObject.failed("保存卡密配置失败: " + e.getMessage());
-        }
+        log.info("保存卡密配置请求: id={}, xianyuAccountId={}", reqDTO.getId(), reqDTO.getXianyuAccountId());
+        return kamiConfigService.createOrUpdateConfig(reqDTO);
     }
 
     @PostMapping("/list")
     public ResultObject<List<KamiConfigRespDTO>> getConfigsByAccountId(@RequestParam("xianyuAccountId") Long xianyuAccountId) {
-        try {
-            return kamiConfigService.getConfigsByAccountId(xianyuAccountId);
-        } catch (Exception e) {
-            log.error("查询卡密配置列表失败", e);
-            return ResultObject.failed("查询卡密配置列表失败: " + e.getMessage());
-        }
+        return kamiConfigService.getConfigsByAccountId(xianyuAccountId);
     }
 
     @PostMapping("/detail")
     public ResultObject<KamiConfigRespDTO> getConfigById(@RequestParam("id") Long id) {
-        try {
-            return kamiConfigService.getConfigById(id);
-        } catch (Exception e) {
-            log.error("查询卡密配置详情失败", e);
-            return ResultObject.failed("查询卡密配置详情失败: " + e.getMessage());
-        }
+        return kamiConfigService.getConfigById(id);
     }
 
     @PostMapping("/delete")
     @RequirePermission("kami:write")
     public ResultObject<Void> deleteConfig(@RequestParam("id") Long id) {
-        try {
-            return kamiConfigService.deleteConfig(id);
-        } catch (Exception e) {
-            log.error("删除卡密配置失败", e);
-            return ResultObject.failed("删除卡密配置失败: " + e.getMessage());
-        }
+        return kamiConfigService.deleteConfig(id);
     }
 
     @PostMapping("/item/add")
     @RequirePermission("kami:write")
     public ResultObject<KamiItemRespDTO> addKamiItem(@Valid @RequestBody KamiItemReqDTO reqDTO) {
-        try {
-            return kamiConfigService.addKamiItem(reqDTO);
-        } catch (Exception e) {
-            log.error("添加卡密失败", e);
-            return ResultObject.failed("添加卡密失败: " + e.getMessage());
-        }
+        return kamiConfigService.addKamiItem(reqDTO);
     }
 
     @PostMapping("/item/batchImport")
     @RequirePermission("kami:write")
     public ResultObject<Integer> batchImportKamiItems(@Valid @RequestBody KamiBatchImportReqDTO reqDTO) {
-        try {
-            return kamiConfigService.batchImportKamiItems(reqDTO);
-        } catch (Exception e) {
-            log.error("批量导入卡密失败", e);
-            return ResultObject.failed("批量导入卡密失败: " + e.getMessage());
-        }
+        return kamiConfigService.batchImportKamiItems(reqDTO);
     }
 
     @PostMapping("/item/list")
     public ResultObject<List<KamiItemRespDTO>> getKamiItemsByConfigId(@RequestParam("kamiConfigId") Long kamiConfigId) {
-        try {
-            return kamiConfigService.getKamiItemsByConfigId(kamiConfigId);
-        } catch (Exception e) {
-            log.error("查询卡密列表失败", e);
-            return ResultObject.failed("查询卡密列表失败: " + e.getMessage());
-        }
+        return kamiConfigService.getKamiItemsByConfigId(kamiConfigId);
     }
 
     @PostMapping("/item/query")
     public ResultObject<List<KamiItemRespDTO>> queryKamiItems(@Valid @RequestBody KamiItemQueryReqDTO reqDTO) {
-        try {
-            return kamiConfigService.getKamiItemsByConfigIdWithFilter(reqDTO);
-        } catch (Exception e) {
-            log.error("查询卡密列表失败", e);
-            return ResultObject.failed("查询卡密列表失败: " + e.getMessage());
-        }
+        return kamiConfigService.getKamiItemsByConfigIdWithFilter(reqDTO);
     }
 
     @PostMapping("/item/delete")
     @RequirePermission("kami:write")
     public ResultObject<Void> deleteKamiItem(@RequestParam("id") Long id) {
-        try {
-            return kamiConfigService.deleteKamiItem(id);
-        } catch (Exception e) {
-            log.error("删除卡密失败", e);
-            return ResultObject.failed("删除卡密失败: " + e.getMessage());
-        }
+        return kamiConfigService.deleteKamiItem(id);
     }
 
     @PostMapping("/item/reset")
     @RequirePermission("kami:write")
     public ResultObject<Void> resetKamiItem(@RequestParam("id") Long id) {
-        try {
-            return kamiConfigService.resetKamiItem(id);
-        } catch (Exception e) {
-            log.error("重置卡密状态失败", e);
-            return ResultObject.failed("重置卡密状态失败: " + e.getMessage());
-        }
+        return kamiConfigService.resetKamiItem(id);
     }
 
     /** 人工确认预占卡密已交付（结果未知时的处置入口）。 */
     @PostMapping("/item/confirm-delivery")
     @RequirePermission("kami:write")
     public ResultObject<Void> confirmKamiItemDelivery(@RequestParam("id") Long id) {
-        try {
-            return kamiConfigService.confirmKamiItemDelivery(id);
-        } catch (Exception e) {
-            log.error("确认卡密交付失败", e);
-            return ResultObject.failed("确认卡密交付失败: " + e.getMessage());
-        }
+        return kamiConfigService.confirmKamiItemDelivery(id);
     }
 
     /** 人工确认预占卡密未交付，释放回库存。 */
     @PostMapping("/item/release-reservation")
     @RequirePermission("kami:write")
     public ResultObject<Void> releaseKamiItemReservation(@RequestParam("id") Long id) {
-        try {
-            return kamiConfigService.releaseKamiItemReservation(id);
-        } catch (Exception e) {
-            log.error("释放卡密预占失败", e);
-            return ResultObject.failed("释放卡密预占失败: " + e.getMessage());
-        }
+        return kamiConfigService.releaseKamiItemReservation(id);
     }
 
     @PostMapping("/item/export")    @RequirePermission("kami:write")
     public ResultObject<List<KamiItemRespDTO>> exportKamiItems(@Valid @RequestBody KamiExportReqDTO reqDTO) {
-        try {
-            return kamiConfigService.exportKamiItems(reqDTO);
-        } catch (Exception e) {
-            log.error("导出卡密失败", e);
-            return ResultObject.failed("导出卡密失败: " + e.getMessage());
-        }
+        return kamiConfigService.exportKamiItems(reqDTO);
     }
 }
 

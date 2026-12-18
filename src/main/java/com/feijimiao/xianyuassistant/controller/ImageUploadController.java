@@ -56,10 +56,7 @@ public class ImageUploadController {
             
         } catch (IOException e) {
             log.error("读取文件失败", e);
-            return ResultObject.failed("读取文件失败: " + e.getMessage());
-        } catch (Exception e) {
-            log.error("上传图片失败", e);
-            return ResultObject.failed("上传图片失败: " + e.getMessage());
+            return ResultObject.failed("读取图片文件失败，请稍后重试");
         }
     }
     
@@ -74,11 +71,6 @@ public class ImageUploadController {
     public ResultObject<String> uploadImageFromUrl(
             @RequestParam("accountId") Long accountId,
             @RequestParam("imageUrl") String imageUrl) {
-        try {
-            return imageUploadService.uploadImageFromUrl(accountId, imageUrl);
-        } catch (Exception e) {
-            log.error("从URL上传图片失败", e);
-            return ResultObject.failed("从URL上传图片失败: " + e.getMessage());
-        }
+        return imageUploadService.uploadImageFromUrl(accountId, imageUrl);
     }
 }

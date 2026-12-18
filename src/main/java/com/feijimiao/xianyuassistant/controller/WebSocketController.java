@@ -114,9 +114,6 @@ public class WebSocketController {
         } catch (com.feijimiao.xianyuassistant.exception.TokenInvalidException e) {
             log.error("Token无效: accountId={}", reqDTO.getXianyuAccountId());
             return ResultObject.failed("WebSocket连接启动失败：" + e.getMessage());
-        } catch (Exception e) {
-            log.error("启动WebSocket失败: errorType={}", e.getClass().getSimpleName());
-            return ResultObject.failed("启动WebSocket失败: " + e.getMessage());
         }
     }
     
@@ -187,26 +184,21 @@ public class WebSocketController {
     @PostMapping("/stop")
     @RequirePermission("account:write")
     public ResultObject<String> stopWebSocket(@Valid @RequestBody StopWebSocketReqDTO reqDTO) {
-        try {
-            log.info("停止WebSocket请求: xianyuAccountId={}", reqDTO.getXianyuAccountId());
-            
-            if (reqDTO.getXianyuAccountId() == null) {
-                return ResultObject.failed("账号ID不能为空");
-            }
-            
-            boolean success = webSocketService.setAutoConnectEnabled(
-                    reqDTO.getXianyuAccountId(), false);
-            
-            if (success) {
-                return ResultObject.success("WebSocket连接已停止");
-            } else {
-                return ResultObject.failed("WebSocket连接停止失败");
-            }
-            
-        } catch (Exception e) {
-            log.error("停止WebSocket失败: errorType={}", e.getClass().getSimpleName());
-            return ResultObject.failed("停止WebSocket失败: " + e.getMessage());
+        log.info("停止WebSocket请求: xianyuAccountId={}", reqDTO.getXianyuAccountId());
+
+        if (reqDTO.getXianyuAccountId() == null) {
+            return ResultObject.failed("账号ID不能为空");
         }
+
+        boolean success = webSocketService.setAutoConnectEnabled(
+                reqDTO.getXianyuAccountId(), false);
+
+        if (success) {
+            return ResultObject.success("WebSocket连接已停止");
+        } else {
+            return ResultObject.failed("WebSocket连接停止失败");
+        }
+
     }
 
     /**
@@ -215,61 +207,56 @@ public class WebSocketController {
     @PostMapping("/sendMessage")
     @RequirePermission("message:write")
     public ResultObject<String> sendMessage(@Valid @RequestBody SendMessageReqDTO reqDTO) {
-        try {
-            int textLength = reqDTO.getText() == null ? 0 : reqDTO.getText().length();
-            log.info("发送消息请求: xianyuAccountId={}, cid={}, toId={}, textLength={}",
-                    reqDTO.getXianyuAccountId(), reqDTO.getCid(), reqDTO.getToId(), textLength);
-            
-            // 参数校验
-            if (reqDTO.getXianyuAccountId() == null) {
-                return ResultObject.failed("账号ID不能为空");
-            }
-            if (reqDTO.getCid() == null || reqDTO.getCid().isEmpty()) {
-                return ResultObject.failed("会话ID(cid)不能为空");
-            }
-            if (reqDTO.getToId() == null || reqDTO.getToId().isEmpty()) {
-                return ResultObject.failed("接收方ID(toId)不能为空");
-            }
-            if (reqDTO.getText() == null || reqDTO.getText().isEmpty()) {
-                return ResultObject.failed("消息内容不能为空");
-            }
-            
-            // 检查WebSocket连接状态
-            if (!webSocketService.isConnected(reqDTO.getXianyuAccountId())) {
-                return ResultObject.failed("WebSocket未连接，请先启动连接");
-            }
-            
-            // 发送消息
-            boolean success = webSocketService.sendMessage(
+        int textLength = reqDTO.getText() == null ? 0 : reqDTO.getText().length();
+        log.info("发送消息请求: xianyuAccountId={}, cid={}, toId={}, textLength={}",
+                reqDTO.getXianyuAccountId(), reqDTO.getCid(), reqDTO.getToId(), textLength);
+
+        // 参数校验
+        if (reqDTO.getXianyuAccountId() == null) {
+            return ResultObject.failed("账号ID不能为空");
+        }
+        if (reqDTO.getCid() == null || reqDTO.getCid().isEmpty()) {
+            return ResultObject.failed("会话ID(cid)不能为空");
+        }
+        if (reqDTO.getToId() == null || reqDTO.getToId().isEmpty()) {
+            return ResultObject.failed("接收方ID(toId)不能为空");
+        }
+        if (reqDTO.getText() == null || reqDTO.getText().isEmpty()) {
+            return ResultObject.failed("消息内容不能为空");
+        }
+
+        // 检查WebSocket连接状态
+        if (!webSocketService.isConnected(reqDTO.getXianyuAccountId())) {
+            return ResultObject.failed("WebSocket未连接，请先启动连接");
+        }
+
+        // 发送消息
+        boolean success = webSocketService.sendMessage(
+                reqDTO.getXianyuAccountId(),
+                reqDTO.getCid(),
+                reqDTO.getToId(),
+                reqDTO.getText()
+        );
+
+        if (success) {
+            sentMessageSaveService.saveManualReply(
                     reqDTO.getXianyuAccountId(),
                     reqDTO.getCid(),
                     reqDTO.getToId(),
-                    reqDTO.getText()
+                    reqDTO.getText(),
+                    reqDTO.getXyGoodsId()
             );
-            
-            if (success) {
-                sentMessageSaveService.saveManualReply(
-                        reqDTO.getXianyuAccountId(),
-                        reqDTO.getCid(),
-                        reqDTO.getToId(),
-                        reqDTO.getText(),
-                        reqDTO.getXyGoodsId()
-                );
-                String sId = reqDTO.getToId() + "@goofish";
-                autoReplyDelayService.recordSellerManualReply(
-                        reqDTO.getXianyuAccountId(),
-                        reqDTO.getXyGoodsId(),
-                        sId
-                );
-                return ResultObject.success("消息发送成功");
-            } else {
-                return ResultObject.failed("消息发送失败");
-            }
-            
-        } catch (Exception e) {
-            log.error("发送消息失败: errorType={}", e.getClass().getSimpleName());
-            return ResultObject.failed("发送消息失败: " + e.getMessage());
+            String sId = reqDTO.getToId() + "@goofish";
+            autoReplyDelayService.recordSellerManualReply(
+                    reqDTO.getXianyuAccountId(),
+                    reqDTO.getXyGoodsId(),
+                    sId
+            );
+            return ResultObject.success("消息发送成功");
+        } else {
+            return ResultObject.failed("消息发送失败");
         }
+
     }
     
     /**
@@ -278,67 +265,62 @@ public class WebSocketController {
     @PostMapping("/sendImageMessage")
     @RequirePermission("message:write")
     public ResultObject<String> sendImageMessage(@Valid @RequestBody SendImageMessageReqDTO reqDTO) {
-        try {
-            int imageUrlLength = reqDTO.getImageUrl() == null ? 0 : reqDTO.getImageUrl().length();
-            log.info("发送图片消息请求: xianyuAccountId={}, cid={}, toId={}, imageUrlLength={}",
-                    reqDTO.getXianyuAccountId(), reqDTO.getCid(), reqDTO.getToId(), imageUrlLength);
-            
-            // 参数校验
-            if (reqDTO.getXianyuAccountId() == null) {
-                return ResultObject.failed("账号ID不能为空");
-            }
-            if (reqDTO.getCid() == null || reqDTO.getCid().isEmpty()) {
-                return ResultObject.failed("会话ID(cid)不能为空");
-            }
-            if (reqDTO.getToId() == null || reqDTO.getToId().isEmpty()) {
-                return ResultObject.failed("接收方ID(toId)不能为空");
-            }
-            if (reqDTO.getImageUrl() == null || reqDTO.getImageUrl().isEmpty()) {
-                return ResultObject.failed("图片URL不能为空");
-            }
-            
-            // 检查WebSocket连接状态
-            if (!webSocketService.isConnected(reqDTO.getXianyuAccountId())) {
-                return ResultObject.failed("WebSocket未连接，请先启动连接");
-            }
-            
-            // 获取图片尺寸，默认800x600
-            int width = reqDTO.getWidth() != null && reqDTO.getWidth() > 0 ? reqDTO.getWidth() : 800;
-            int height = reqDTO.getHeight() != null && reqDTO.getHeight() > 0 ? reqDTO.getHeight() : 600;
-            
-            // 发送图片消息
-            boolean success = webSocketService.sendImageMessage(
+        int imageUrlLength = reqDTO.getImageUrl() == null ? 0 : reqDTO.getImageUrl().length();
+        log.info("发送图片消息请求: xianyuAccountId={}, cid={}, toId={}, imageUrlLength={}",
+                reqDTO.getXianyuAccountId(), reqDTO.getCid(), reqDTO.getToId(), imageUrlLength);
+
+        // 参数校验
+        if (reqDTO.getXianyuAccountId() == null) {
+            return ResultObject.failed("账号ID不能为空");
+        }
+        if (reqDTO.getCid() == null || reqDTO.getCid().isEmpty()) {
+            return ResultObject.failed("会话ID(cid)不能为空");
+        }
+        if (reqDTO.getToId() == null || reqDTO.getToId().isEmpty()) {
+            return ResultObject.failed("接收方ID(toId)不能为空");
+        }
+        if (reqDTO.getImageUrl() == null || reqDTO.getImageUrl().isEmpty()) {
+            return ResultObject.failed("图片URL不能为空");
+        }
+
+        // 检查WebSocket连接状态
+        if (!webSocketService.isConnected(reqDTO.getXianyuAccountId())) {
+            return ResultObject.failed("WebSocket未连接，请先启动连接");
+        }
+
+        // 获取图片尺寸，默认800x600
+        int width = reqDTO.getWidth() != null && reqDTO.getWidth() > 0 ? reqDTO.getWidth() : 800;
+        int height = reqDTO.getHeight() != null && reqDTO.getHeight() > 0 ? reqDTO.getHeight() : 600;
+
+        // 发送图片消息
+        boolean success = webSocketService.sendImageMessage(
+                reqDTO.getXianyuAccountId(),
+                reqDTO.getCid(),
+                reqDTO.getToId(),
+                reqDTO.getImageUrl(),
+                width,
+                height
+        );
+
+        if (success) {
+            sentMessageSaveService.saveManualImageReply(
                     reqDTO.getXianyuAccountId(),
                     reqDTO.getCid(),
                     reqDTO.getToId(),
                     reqDTO.getImageUrl(),
-                    width,
-                    height
+                    reqDTO.getXyGoodsId()
             );
-            
-            if (success) {
-                sentMessageSaveService.saveManualImageReply(
-                        reqDTO.getXianyuAccountId(),
-                        reqDTO.getCid(),
-                        reqDTO.getToId(),
-                        reqDTO.getImageUrl(),
-                        reqDTO.getXyGoodsId()
-                );
-                String sId = reqDTO.getToId() + "@goofish";
-                autoReplyDelayService.recordSellerManualReply(
-                        reqDTO.getXianyuAccountId(),
-                        reqDTO.getXyGoodsId(),
-                        sId
-                );
-                return ResultObject.success("图片消息发送成功");
-            } else {
-                return ResultObject.failed("图片消息发送失败");
-            }
-            
-        } catch (Exception e) {
-            log.error("发送图片消息失败: errorType={}", e.getClass().getSimpleName());
-            return ResultObject.failed("发送图片消息失败: " + e.getMessage());
+            String sId = reqDTO.getToId() + "@goofish";
+            autoReplyDelayService.recordSellerManualReply(
+                    reqDTO.getXianyuAccountId(),
+                    reqDTO.getXyGoodsId(),
+                    sId
+            );
+            return ResultObject.success("图片消息发送成功");
+        } else {
+            return ResultObject.failed("图片消息发送失败");
         }
+
     }
 
     /**
@@ -346,121 +328,116 @@ public class WebSocketController {
      */
     @PostMapping("/status")
     public ResultObject<WebSocketStatusRespDTO> getWebSocketStatus(@Valid @RequestBody GetWebSocketStatusReqDTO reqDTO) {
-        try {
-            // 优化：将日志级别从INFO降为DEBUG，减少日志刷屏
-            log.debug("查询WebSocket状态: xianyuAccountId={}", reqDTO.getXianyuAccountId());
+        // 优化：将日志级别从INFO降为DEBUG，减少日志刷屏
+        log.debug("查询WebSocket状态: xianyuAccountId={}", reqDTO.getXianyuAccountId());
 
-            if (reqDTO.getXianyuAccountId() == null) {
-                return ResultObject.failed("账号ID不能为空");
-            }
-
-            boolean connected = webSocketService.isConnected(reqDTO.getXianyuAccountId());
-
-            WebSocketStatusRespDTO respDTO = new WebSocketStatusRespDTO();
-            respDTO.setXianyuAccountId(reqDTO.getXianyuAccountId());
-            respDTO.setConnected(connected);
-            com.feijimiao.xianyuassistant.service.WebSocketTokenService tokenService =
-                    applicationContext.getBean(com.feijimiao.xianyuassistant.service.WebSocketTokenService.class);
-            boolean captchaPending = !connected && tokenService.isCaptchaPending(reqDTO.getXianyuAccountId());
-            boolean reconnecting = !connected && webSocketService.isReconnecting(reqDTO.getXianyuAccountId());
-            respDTO.setCaptchaPending(captchaPending);
-            respDTO.setReconnecting(reconnecting);
-            respDTO.setReconnectAttempt(reconnecting ? webSocketService.getReconnectAttempt(reqDTO.getXianyuAccountId()) : 0);
-            respDTO.setNextReconnectAt(reconnecting ? webSocketService.getNextReconnectAt(reqDTO.getXianyuAccountId()) : null);
-            respDTO.setStatus(connected ? "已连接" : captchaPending ? "等待人工验证" : reconnecting ? "自动重连中" : "未连接");
-
-            // 仅返回凭证状态和长度，避免把可复用凭证暴露给浏览器页面。
-            com.feijimiao.xianyuassistant.service.AccountService accountService =
-                    applicationContext.getBean(com.feijimiao.xianyuassistant.service.AccountService.class);
-
-            // 查询Cookie信息
-            com.feijimiao.xianyuassistant.mapper.XianyuCookieMapper cookieMapper =
-                    applicationContext.getBean(com.feijimiao.xianyuassistant.mapper.XianyuCookieMapper.class);
-
-            com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.feijimiao.xianyuassistant.entity.XianyuCookie> cookieQuery =
-                    new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
-            cookieQuery.eq(com.feijimiao.xianyuassistant.entity.XianyuCookie::getXianyuAccountId, reqDTO.getXianyuAccountId())
-                    .orderByDesc(com.feijimiao.xianyuassistant.entity.XianyuCookie::getCreatedTime)
-                    .last("LIMIT 1");
-            com.feijimiao.xianyuassistant.entity.XianyuCookie cookie = cookieMapper.selectOne(cookieQuery);
-
-            if (cookie != null) {
-                respDTO.setCookieStatus(cookie.getCookieStatus());
-                respDTO.setCookieConfigured(cookie.getCookieText() != null && !cookie.getCookieText().isBlank());
-                respDTO.setCookieLength(cookie.getCookieText() != null ? cookie.getCookieText().length() : 0);
-                respDTO.setH5TokenConfigured(cookie.getMH5Tk() != null && !cookie.getMH5Tk().isBlank());
-                respDTO.setH5TokenLength(cookie.getMH5Tk() != null ? cookie.getMH5Tk().length() : 0);
-                respDTO.setWebsocketTokenConfigured(
-                        cookie.getWebsocketToken() != null && !cookie.getWebsocketToken().isBlank());
-                respDTO.setWebsocketTokenLength(
-                        cookie.getWebsocketToken() != null ? cookie.getWebsocketToken().length() : 0);
-                respDTO.setTokenExpireTime(cookie.getTokenExpireTime());
-
-                // 构建简洁的状态信息
-                StringBuilder statusInfo = new StringBuilder();
-                statusInfo.append("账号ID=").append(reqDTO.getXianyuAccountId());
-                statusInfo.append(", 连接=").append(connected ? "✅" : "❌");
-                statusInfo.append(", Cookie=").append(getCookieStatusText(cookie.getCookieStatus()));
-                statusInfo.append(", Token=").append(cookie.getWebsocketToken() != null ? "✅" : "❌");
-
-                if (cookie.getTokenExpireTime() != null) {
-                    long now = System.currentTimeMillis();
-                    long remaining = cookie.getTokenExpireTime() - now;
-                    if (remaining > 0) {
-                        statusInfo.append(", 剩余").append(remaining / 1000).append("秒");
-                    } else {
-                        statusInfo.append(", Token已过期");
-                    }
-                }
-
-                // 优化：将日志级别从INFO降为DEBUG，减少日志刷屏
-                log.debug("✅ WebSocket状态: {}", statusInfo);
-            } else {
-                respDTO.setCookieStatus(null);
-                respDTO.setCookieConfigured(false);
-                respDTO.setCookieLength(0);
-                respDTO.setH5TokenConfigured(false);
-                respDTO.setH5TokenLength(0);
-                respDTO.setWebsocketTokenConfigured(false);
-                respDTO.setWebsocketTokenLength(0);
-                respDTO.setTokenExpireTime(null);
-
-                log.warn("⚠️ WebSocket状态: 账号ID={}, 连接={}, Cookie=未找到",
-                        reqDTO.getXianyuAccountId(), connected ? "✅" : "❌");
-            }
-
-            com.feijimiao.xianyuassistant.mapper.XianyuGoodsConfigMapper goodsConfigMapper =
-                    applicationContext.getBean(com.feijimiao.xianyuassistant.mapper.XianyuGoodsConfigMapper.class);
-            try {
-                java.util.List<com.feijimiao.xianyuassistant.entity.XianyuGoodsConfig> configs =
-                        goodsConfigMapper.selectByAccountId(reqDTO.getXianyuAccountId());
-                boolean hasAutoDelivery = configs != null && configs.stream()
-                        .anyMatch(c -> c.getXianyuAutoDeliveryOn() != null && c.getXianyuAutoDeliveryOn() == 1);
-                boolean hasAutoReply = configs != null && configs.stream()
-                        .anyMatch(c -> c.getXianyuAutoReplyOn() != null && c.getXianyuAutoReplyOn() == 1);
-                respDTO.setAutoDeliveryOn(hasAutoDelivery);
-                respDTO.setAutoReplyOn(hasAutoReply);
-            } catch (Exception e) {
-                respDTO.setAutoDeliveryOn(null);
-                respDTO.setAutoReplyOn(null);
-            }
-
-            AutomationHealthService.Snapshot health =
-                    automationHealthService.getSnapshot(reqDTO.getXianyuAccountId());
-            respDTO.setLastWebSocketMessageAt(health.getLastWebSocketMessageAt());
-            respDTO.setWebSocketMessageCount(health.getWebSocketMessageCount());
-            respDTO.setLastCustomerMessageAt(health.getLastCustomerMessageAt());
-            respDTO.setLastAutoReplyStatus(health.getLastAutoReplyStatus());
-            respDTO.setLastAutoReplyReason(health.getLastAutoReplyReason());
-            respDTO.setLastAutoReplyUpdatedAt(health.getLastAutoReplyUpdatedAt());
-            respDTO.setLastSuccessfulReplyAt(health.getLastSuccessfulReplyAt());
-
-            return ResultObject.success(respDTO);
-
-        } catch (Exception e) {
-            log.error("查询WebSocket状态失败: errorType={}", e.getClass().getSimpleName());
-            return ResultObject.failed("查询WebSocket状态失败: " + e.getMessage());
+        if (reqDTO.getXianyuAccountId() == null) {
+            return ResultObject.failed("账号ID不能为空");
         }
+
+        boolean connected = webSocketService.isConnected(reqDTO.getXianyuAccountId());
+
+        WebSocketStatusRespDTO respDTO = new WebSocketStatusRespDTO();
+        respDTO.setXianyuAccountId(reqDTO.getXianyuAccountId());
+        respDTO.setConnected(connected);
+        com.feijimiao.xianyuassistant.service.WebSocketTokenService tokenService =
+                applicationContext.getBean(com.feijimiao.xianyuassistant.service.WebSocketTokenService.class);
+        boolean captchaPending = !connected && tokenService.isCaptchaPending(reqDTO.getXianyuAccountId());
+        boolean reconnecting = !connected && webSocketService.isReconnecting(reqDTO.getXianyuAccountId());
+        respDTO.setCaptchaPending(captchaPending);
+        respDTO.setReconnecting(reconnecting);
+        respDTO.setReconnectAttempt(reconnecting ? webSocketService.getReconnectAttempt(reqDTO.getXianyuAccountId()) : 0);
+        respDTO.setNextReconnectAt(reconnecting ? webSocketService.getNextReconnectAt(reqDTO.getXianyuAccountId()) : null);
+        respDTO.setStatus(connected ? "已连接" : captchaPending ? "等待人工验证" : reconnecting ? "自动重连中" : "未连接");
+
+        // 仅返回凭证状态和长度，避免把可复用凭证暴露给浏览器页面。
+        com.feijimiao.xianyuassistant.service.AccountService accountService =
+                applicationContext.getBean(com.feijimiao.xianyuassistant.service.AccountService.class);
+
+        // 查询Cookie信息
+        com.feijimiao.xianyuassistant.mapper.XianyuCookieMapper cookieMapper =
+                applicationContext.getBean(com.feijimiao.xianyuassistant.mapper.XianyuCookieMapper.class);
+
+        com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.feijimiao.xianyuassistant.entity.XianyuCookie> cookieQuery =
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
+        cookieQuery.eq(com.feijimiao.xianyuassistant.entity.XianyuCookie::getXianyuAccountId, reqDTO.getXianyuAccountId())
+                .orderByDesc(com.feijimiao.xianyuassistant.entity.XianyuCookie::getCreatedTime)
+                .last("LIMIT 1");
+        com.feijimiao.xianyuassistant.entity.XianyuCookie cookie = cookieMapper.selectOne(cookieQuery);
+
+        if (cookie != null) {
+            respDTO.setCookieStatus(cookie.getCookieStatus());
+            respDTO.setCookieConfigured(cookie.getCookieText() != null && !cookie.getCookieText().isBlank());
+            respDTO.setCookieLength(cookie.getCookieText() != null ? cookie.getCookieText().length() : 0);
+            respDTO.setH5TokenConfigured(cookie.getMH5Tk() != null && !cookie.getMH5Tk().isBlank());
+            respDTO.setH5TokenLength(cookie.getMH5Tk() != null ? cookie.getMH5Tk().length() : 0);
+            respDTO.setWebsocketTokenConfigured(
+                    cookie.getWebsocketToken() != null && !cookie.getWebsocketToken().isBlank());
+            respDTO.setWebsocketTokenLength(
+                    cookie.getWebsocketToken() != null ? cookie.getWebsocketToken().length() : 0);
+            respDTO.setTokenExpireTime(cookie.getTokenExpireTime());
+
+            // 构建简洁的状态信息
+            StringBuilder statusInfo = new StringBuilder();
+            statusInfo.append("账号ID=").append(reqDTO.getXianyuAccountId());
+            statusInfo.append(", 连接=").append(connected ? "✅" : "❌");
+            statusInfo.append(", Cookie=").append(getCookieStatusText(cookie.getCookieStatus()));
+            statusInfo.append(", Token=").append(cookie.getWebsocketToken() != null ? "✅" : "❌");
+
+            if (cookie.getTokenExpireTime() != null) {
+                long now = System.currentTimeMillis();
+                long remaining = cookie.getTokenExpireTime() - now;
+                if (remaining > 0) {
+                    statusInfo.append(", 剩余").append(remaining / 1000).append("秒");
+                } else {
+                    statusInfo.append(", Token已过期");
+                }
+            }
+
+            // 优化：将日志级别从INFO降为DEBUG，减少日志刷屏
+            log.debug("✅ WebSocket状态: {}", statusInfo);
+        } else {
+            respDTO.setCookieStatus(null);
+            respDTO.setCookieConfigured(false);
+            respDTO.setCookieLength(0);
+            respDTO.setH5TokenConfigured(false);
+            respDTO.setH5TokenLength(0);
+            respDTO.setWebsocketTokenConfigured(false);
+            respDTO.setWebsocketTokenLength(0);
+            respDTO.setTokenExpireTime(null);
+
+            log.warn("⚠️ WebSocket状态: 账号ID={}, 连接={}, Cookie=未找到",
+                    reqDTO.getXianyuAccountId(), connected ? "✅" : "❌");
+        }
+
+        com.feijimiao.xianyuassistant.mapper.XianyuGoodsConfigMapper goodsConfigMapper =
+                applicationContext.getBean(com.feijimiao.xianyuassistant.mapper.XianyuGoodsConfigMapper.class);
+        try {
+            java.util.List<com.feijimiao.xianyuassistant.entity.XianyuGoodsConfig> configs =
+                    goodsConfigMapper.selectByAccountId(reqDTO.getXianyuAccountId());
+            boolean hasAutoDelivery = configs != null && configs.stream()
+                    .anyMatch(c -> c.getXianyuAutoDeliveryOn() != null && c.getXianyuAutoDeliveryOn() == 1);
+            boolean hasAutoReply = configs != null && configs.stream()
+                    .anyMatch(c -> c.getXianyuAutoReplyOn() != null && c.getXianyuAutoReplyOn() == 1);
+            respDTO.setAutoDeliveryOn(hasAutoDelivery);
+            respDTO.setAutoReplyOn(hasAutoReply);
+        } catch (Exception e) {
+            respDTO.setAutoDeliveryOn(null);
+            respDTO.setAutoReplyOn(null);
+        }
+
+        AutomationHealthService.Snapshot health =
+                automationHealthService.getSnapshot(reqDTO.getXianyuAccountId());
+        respDTO.setLastWebSocketMessageAt(health.getLastWebSocketMessageAt());
+        respDTO.setWebSocketMessageCount(health.getWebSocketMessageCount());
+        respDTO.setLastCustomerMessageAt(health.getLastCustomerMessageAt());
+        respDTO.setLastAutoReplyStatus(health.getLastAutoReplyStatus());
+        respDTO.setLastAutoReplyReason(health.getLastAutoReplyReason());
+        respDTO.setLastAutoReplyUpdatedAt(health.getLastAutoReplyUpdatedAt());
+        respDTO.setLastSuccessfulReplyAt(health.getLastSuccessfulReplyAt());
+
+        return ResultObject.success(respDTO);
+
     }
     
     /**
@@ -488,30 +465,25 @@ public class WebSocketController {
     @PostMapping("/clearCaptchaWait")
     @RequirePermission("account:write")
     public ResultObject<String> clearCaptchaWait(@Valid @RequestBody ClearCaptchaWaitReqDTO reqDTO) {
-        try {
-            log.info("清除验证等待状态: xianyuAccountId={}", reqDTO.getXianyuAccountId());
-            
-            if (reqDTO.getXianyuAccountId() == null) {
-                return ResultObject.failed("账号ID不能为空");
-            }
+        log.info("清除验证等待状态: xianyuAccountId={}", reqDTO.getXianyuAccountId());
 
-            com.feijimiao.xianyuassistant.mapper.XianyuAccountMapper accountMapper =
-                    applicationContext.getBean(com.feijimiao.xianyuassistant.mapper.XianyuAccountMapper.class);
-            if (accountMapper.selectById(reqDTO.getXianyuAccountId()) == null) {
-                return ResultObject.failed("账号不存在");
-            }
-
-            if (!webSocketService.recoverAfterManualCaptcha(reqDTO.getXianyuAccountId())) {
-                return ResultObject.failed(1001,
-                        "平台仍要求验证。闲鱼网页与助手后台会话隔离，请先更新最新Cookie或扫码更新，再点击恢复连接");
-            }
-
-            return ResultObject.success("验证已确认，WebSocket连接已恢复");
-            
-        } catch (Exception e) {
-            log.error("清除验证等待状态失败: errorType={}", e.getClass().getSimpleName());
-            return ResultObject.failed("清除验证等待状态失败: " + e.getMessage());
+        if (reqDTO.getXianyuAccountId() == null) {
+            return ResultObject.failed("账号ID不能为空");
         }
+
+        com.feijimiao.xianyuassistant.mapper.XianyuAccountMapper accountMapper =
+                applicationContext.getBean(com.feijimiao.xianyuassistant.mapper.XianyuAccountMapper.class);
+        if (accountMapper.selectById(reqDTO.getXianyuAccountId()) == null) {
+            return ResultObject.failed("账号不存在");
+        }
+
+        if (!webSocketService.recoverAfterManualCaptcha(reqDTO.getXianyuAccountId())) {
+            return ResultObject.failed(1001,
+                    "平台仍要求验证。闲鱼网页与助手后台会话隔离，请先更新最新Cookie或扫码更新，再点击恢复连接");
+        }
+
+        return ResultObject.success("验证已确认，WebSocket连接已恢复");
+
     }
 
     /**
@@ -591,7 +563,7 @@ public class WebSocketController {
                     String.valueOf(reqDTO.getXianyuAccountId()),
                     null, null, "errorType=" + e.getClass().getSimpleName(), null);
             
-            return ResultObject.failed("更新Cookie失败: " + e.getMessage());
+            return ResultObject.failed("更新Cookie失败，请稍后重试");
         }
     }
     
@@ -684,7 +656,7 @@ public class WebSocketController {
                     String.valueOf(reqDTO.getXianyuAccountId()),
                     null, null, "errorType=" + e.getClass().getSimpleName(), null);
             
-            return ResultObject.failed("刷新Token异常: " + e.getMessage());
+            return ResultObject.failed("刷新Token失败，请稍后重试");
         }
     }
     
@@ -738,7 +710,7 @@ public class WebSocketController {
                     String.valueOf(reqDTO.getXianyuAccountId()),
                     null, null, "errorType=" + e.getClass().getSimpleName(), null);
             
-            return ResultObject.failed("更新Token异常: " + e.getMessage());
+            return ResultObject.failed("更新Token失败，请稍后重试");
         }
     }
     
@@ -749,29 +721,23 @@ public class WebSocketController {
     @PostMapping("/refreshCookie")
     @RequirePermission("account:write")
     public ResultObject<String> refreshCookie(@Valid @RequestBody RefreshCookieReqDTO reqDTO) {
-        try {
-            log.info("手动刷新Cookie请求: xianyuAccountId={}", reqDTO.getXianyuAccountId());
-            
-            if (reqDTO.getXianyuAccountId() == null) {
-                return ResultObject.failed("账号ID不能为空");
-            }
-            
-            // 调用Cookie刷新服务
-            boolean success = cookieRefreshService.refreshCookie(reqDTO.getXianyuAccountId());
-            
-            if (success) {
-                log.info("【账号{}】✅ Cookie刷新成功", reqDTO.getXianyuAccountId());
-                return ResultObject.success("Cookie刷新成功");
-            } else {
-                log.error("【账号{}】❌ Cookie刷新失败，请手动更新Cookie", reqDTO.getXianyuAccountId());
-                return ResultObject.failed("Cookie刷新失败，请手动更新Cookie");
-            }
-            
-        } catch (Exception e) {
-            log.error("手动刷新Cookie异常: xianyuAccountId={}, errorType={}",
-                    reqDTO.getXianyuAccountId(), e.getClass().getSimpleName());
-            return ResultObject.failed("刷新Cookie异常: " + e.getMessage());
+        log.info("手动刷新Cookie请求: xianyuAccountId={}", reqDTO.getXianyuAccountId());
+
+        if (reqDTO.getXianyuAccountId() == null) {
+            return ResultObject.failed("账号ID不能为空");
         }
+
+        // 调用Cookie刷新服务
+        boolean success = cookieRefreshService.refreshCookie(reqDTO.getXianyuAccountId());
+
+        if (success) {
+            log.info("【账号{}】✅ Cookie刷新成功", reqDTO.getXianyuAccountId());
+            return ResultObject.success("Cookie刷新成功");
+        } else {
+            log.error("【账号{}】❌ Cookie刷新失败，请手动更新Cookie", reqDTO.getXianyuAccountId());
+            return ResultObject.failed("Cookie刷新失败，请手动更新Cookie");
+        }
+
     }
     
     /**
@@ -779,29 +745,23 @@ public class WebSocketController {
      */
     @PostMapping("/checkLogin")
     public ResultObject<String> checkLogin(@Valid @RequestBody CheckLoginReqDTO reqDTO) {
-        try {
-            log.info("检查登录状态请求: xianyuAccountId={}", reqDTO.getXianyuAccountId());
-            
-            if (reqDTO.getXianyuAccountId() == null) {
-                return ResultObject.failed("账号ID不能为空");
-            }
-            
-            // 调用Cookie刷新服务检查登录状态
-            boolean valid = cookieRefreshService.checkLoginStatus(reqDTO.getXianyuAccountId());
-            
-            if (valid) {
-                log.info("【账号{}】✅ 登录状态有效", reqDTO.getXianyuAccountId());
-                return ResultObject.success("登录状态有效");
-            } else {
-                log.warn("【账号{}】⚠️ 登录状态无效，请更新Cookie", reqDTO.getXianyuAccountId());
-                return ResultObject.failed("登录状态无效，请更新Cookie");
-            }
-            
-        } catch (Exception e) {
-            log.error("检查登录状态异常: xianyuAccountId={}, errorType={}",
-                    reqDTO.getXianyuAccountId(), e.getClass().getSimpleName());
-            return ResultObject.failed("检查登录状态异常: " + e.getMessage());
+        log.info("检查登录状态请求: xianyuAccountId={}", reqDTO.getXianyuAccountId());
+
+        if (reqDTO.getXianyuAccountId() == null) {
+            return ResultObject.failed("账号ID不能为空");
         }
+
+        // 调用Cookie刷新服务检查登录状态
+        boolean valid = cookieRefreshService.checkLoginStatus(reqDTO.getXianyuAccountId());
+
+        if (valid) {
+            log.info("【账号{}】✅ 登录状态有效", reqDTO.getXianyuAccountId());
+            return ResultObject.success("登录状态有效");
+        } else {
+            log.warn("【账号{}】⚠️ 登录状态无效，请更新Cookie", reqDTO.getXianyuAccountId());
+            return ResultObject.failed("登录状态无效，请更新Cookie");
+        }
+
     }
 
     private String extractUnbFromCookie(String cookie) {

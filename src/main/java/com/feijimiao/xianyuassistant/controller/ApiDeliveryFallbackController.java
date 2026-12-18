@@ -19,32 +19,22 @@ public class ApiDeliveryFallbackController {
 
     @PostMapping("/apiDeliveryFallbackStatus")
     public ResultObject<ApiDeliveryFallbackStatusRespDTO> getApiDeliveryFallbackStatus() {
-        try {
-            ApiDeliveryFallbackStatusRespDTO respDTO = new ApiDeliveryFallbackStatusRespDTO();
-            respDTO.setEnabled(apiDeliveryScheduler.isApiFallbackEnabled());
-            respDTO.setAccountIds(apiDeliveryScheduler.getApiFallbackAccountIds());
-            return ResultObject.success(respDTO);
-        } catch (Exception e) {
-            log.error("获取API兜底发货状态失败", e);
-            return ResultObject.failed("获取API兜底发货状态失败: " + e.getMessage());
-        }
+        ApiDeliveryFallbackStatusRespDTO respDTO = new ApiDeliveryFallbackStatusRespDTO();
+        respDTO.setEnabled(apiDeliveryScheduler.isApiFallbackEnabled());
+        respDTO.setAccountIds(apiDeliveryScheduler.getApiFallbackAccountIds());
+        return ResultObject.success(respDTO);
     }
 
     @PostMapping("/updateApiDeliveryFallback")
     @RequirePermission("order:write")
     public ResultObject<String> updateApiDeliveryFallback(@Valid @RequestBody UpdateApiDeliveryFallbackReqDTO reqDTO) {
-        try {
-            if (reqDTO == null || reqDTO.getAccountIds() == null) {
-                return ResultObject.validateFailed("参数不完整");
-            }
-
-            apiDeliveryScheduler.setApiFallbackEnabled(Boolean.TRUE.equals(reqDTO.getEnabled()));
-            apiDeliveryScheduler.setApiFallbackAccountIds(reqDTO.getAccountIds().trim());
-            return ResultObject.success("API兜底发货配置已更新");
-        } catch (Exception e) {
-            log.error("更新API兜底发货配置失败", e);
-            return ResultObject.failed("更新API兜底发货配置失败: " + e.getMessage());
+        if (reqDTO == null || reqDTO.getAccountIds() == null) {
+            return ResultObject.validateFailed("参数不完整");
         }
+
+        apiDeliveryScheduler.setApiFallbackEnabled(Boolean.TRUE.equals(reqDTO.getEnabled()));
+        apiDeliveryScheduler.setApiFallbackAccountIds(reqDTO.getAccountIds().trim());
+        return ResultObject.success("API兜底发货配置已更新");
     }
 
     @lombok.Data
