@@ -44,6 +44,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px var(--d-space-3);
+  flex-wrap: wrap;
   margin-bottom: var(--d-space-4);
   flex-shrink: 0;
 }
@@ -52,6 +54,7 @@
   display: flex;
   align-items: center;
   gap: var(--d-space-3);
+  flex: 0 0 auto;
 }
 
 .messages__title-icon {
@@ -73,12 +76,17 @@
   color: var(--d-text-primary);
   margin: 0;
   letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .messages__actions {
   display: flex;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--d-space-2);
   align-items: center;
+  min-width: 0;
 }
 
 /* --- Buttons --- */

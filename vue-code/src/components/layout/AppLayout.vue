@@ -39,7 +39,7 @@ const drawerCloseButton = ref<HTMLButtonElement | null>(null)
 const headerContent = shallowRef<Component | null>(null)
 const mainEl = ref<HTMLElement | null>(null)
 const updateDialog = ref<InstanceType<typeof UpdateDialog> | null>(null)
-const currentVersion = ref(__APP_VERSION__ || '3.5.39')
+const currentVersion = ref(__APP_VERSION__ || '3.5.40')
 const hasNewVersion = ref(false)
 const serviceStatus = ref<'checking' | 'available' | 'unavailable'>('checking')
 const commandPaletteOpen = ref(false)
@@ -756,7 +756,7 @@ onUnmounted(() => {
 }
 
 .workspace-header__actions {
-  display: flex;
+  display: none;
   min-width: 0;
   align-items: center;
   gap: 8px;
@@ -812,6 +812,9 @@ onUnmounted(() => {
   .workspace-header {
     padding: 10px 12px;
   }
+
+  /* 顶栏注入的账号/状态选择器只在手机端显示；桌面端由页面头部自行提供，避免重复 */
+  .workspace-header__actions { display: flex; }
 
   .workspace-header__eyebrow {
     display: none;

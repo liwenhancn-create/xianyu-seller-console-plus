@@ -223,3 +223,17 @@ Token 接口失败时，上游日志只有：
 - `connection/components/ConnectionDetail.vue`、`connection/ConnectionDetail.vue` 新增 `notifyActionError`：请求层 `messageShown` 已提示时页面不再二次弹 toast，且当服务端文案已以「WebSocket连接启动失败」开头时不重复拼前缀。
 - `WebSocketServiceImpl` 新增 `buildMissingCookieException`：无有效 Cookie 时读取最新凭证记录，`cookie_status=2/3` 抛 `CookieExpiredException`（提示使用“扫码更新”），仅无记录或空文本才抛 `CookieNotFoundException`。
 - 版本 3.5.38 → 3.5.39。
+
+## 20. 2026-12-18 3.5.40：页面头部与顶栏选择器去重
+
+- `AppLayout.vue` 的 `.workspace-header__actions` 默认 `display:none`，仅在 `@media (max-width:767.98px)` 显示；一次性清理 goods/messages/operation-log/auto-delivery/kami-config 等页面无条件 `setHeaderContent` 造成的桌面端双份账号/状态选择器（与页面内 `isMobile` 判断互补）。
+- `goods/goods.css`、`.messages/messages.css` 头部改 `flex-wrap:wrap` + 标题 `white-space:nowrap`/`flex:0 0 auto`，操作区 `flex-wrap:wrap; justify-content:flex-end; min-width:0`，修复 1024 宽下标题竖排、按钮与开关被裁切。
+- 验证：本机 Chromium CDP 巡检 22 个页面 × 1366/1024 两个宽度，整页横向溢出均为 0；发货记录/操作日志表格为容器内横向滚动（设计内），非错位。
+- 版本 3.5.39 → 3.5.40。
+
+## 20. 2026-12-18 3.5.40：页面头部与顶栏选择器去重
+
+- `AppLayout.vue` 的 `.workspace-header__actions` 默认 `display:none`，仅在 `@media (max-width:767.98px)` 显示；一次性清理 goods/messages/operation-log/auto-delivery/kami-config 等页面无条件 `setHeaderContent` 造成的桌面端双份账号/状态选择器（与页面内 `isMobile` 判断互补）。
+- `goods/goods.css`、`.messages/messages.css` 头部改 `flex-wrap:wrap` + 标题 `white-space:nowrap`/`flex:0 0 auto`，操作区 `flex-wrap:wrap; justify-content:flex-end; min-width:0`，修复 1024 宽下标题竖排、按钮与开关被裁切。
+- 验证：本机 Chromium CDP 巡检 22 个页面 × 1366/1024 两个宽度，整页横向溢出均为 0；发货记录/操作日志表格为容器内横向滚动（设计内），非错位。
+- 版本 3.5.39 → 3.5.40。
