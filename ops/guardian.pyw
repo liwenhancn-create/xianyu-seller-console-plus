@@ -54,6 +54,7 @@ DEFAULTS = {
     "online_window_s": 10 * 60,
     "fail_threshold": 3,
     "alert_repeat_s": 2 * 3600,
+    "min_popup_gap_s": 30 * 60,
     "snapshot_interval_s": 6 * 3600,
     "maintenance_interval_s": 24 * 3600,
     "log_retention_days": 14,
@@ -397,11 +398,18 @@ class Guardian:
         for aid in self.watch:
             info = self.evaluate(aid, lines)
             state = info["state"]
-            st = ACC_STATE.setdefault(aid, {"state": None, "last_alert": 0.0})
+            st = ACC_STATE.setdefault(aid, {"state": None, "last_alert": 0.0, "last_popup": 0.0})
             prev = st["state"]
             now = time.time()
             if state in ("offline", "unstable"):
-                if prev != state or (now - st["last_alert"]) >= DEFAULTS["alert_repeat_s"]:
+                # 防抖：Cookie 过期时 cookie_status 可能在 1↔2 间反复跳变（自动续期循环），
+                # "状态变化即弹窗"会绕过 2h 冷却导致每个轮询周期弹一次。
+                # 规则：任何两次弹窗至少间隔 min_popup_gap_s；Cookie 过期(=2)重复期只写日志。
+                expired = info["cookie_status"] == 2
+                first_seen = prev != state
+                due_repeat = (now - st["last_alert"]) >= DEFAULTS["alert_repeat_s"]
+                gap_ok = (now - st["last_popup"]) >= DEFAULTS["min_popup_gap_s"]
+                if (first_seen or due_repeat) and gap_ok:
                     if state == "offline":
                         title = f"闲鱼控制台：账号 {aid} 已离线"
                         body = (
@@ -424,7 +432,11 @@ class Guardian:
                            f"cookie_status={info['cookie_status']} fails={info['fail_count']}")
                     self.log(msg)
                     self.alert_log_write(msg)
-                    self.popup(title, body)
+                    # Cookie 过期是慢过程：首次发现弹一次即可，重复期只写日志；
+                    # 意外掉线/连接异常保持周期性弹窗
+                    if first_seen or not expired:
+                        self.popup(title, body)
+                    st["last_popup"] = now
                     st["last_alert"] = now
             if prev != state:
                 self.log(f"ACCOUNT STATE account {aid}: {prev} -> {state} "
